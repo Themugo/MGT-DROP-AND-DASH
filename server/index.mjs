@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
-import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { calculateLinePrice, addMoney } from './lib/pricing.mjs';
 import { isSupportTransitionAllowed, customerTrackingLabel, customerNotificationPayload } from './lib/customer-portal.mjs';
 import { isFulfilmentTransitionAllowed, isJobTransitionAllowed } from './lib/operations.mjs';
@@ -11,8 +12,35 @@ const PORT = Number(process.env.PORT || 4179);
 const COOKIE = 'mgt_session';
 const SESSION_DAYS = 7;
 const MAX_BODY = 1024 * 1024;
+const SESSION_IDLE_MINUTES = Math.min(Math.max(Number(process.env.MGT_SESSION_IDLE_MINUTES || 720), 5), SESSION_DAYS * 1440);
 const loginAttempts = new Map();
+const registrationAttempts = new Map();
+const passwordChangeAttempts = new Map();
 const pool = new Pool({ connectionString: process.env.MGT_RUNTIME_DATABASE_URL, max: 10, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000 });
+// Phase 8: every API request runs in ONE transaction on ONE pooled connection with a
+// transaction-local identity context (mgt.*) that PostgreSQL RLS policies enforce.
+const requestStore = new AsyncLocalStorage();
+const db = {
+  query(text, params) {
+    const store = requestStore.getStore();
+    if (!store?.client) throw new Error('Database access outside a request context is not permitted.');
+    // One request = one transaction on one client. Handlers that fan out with Promise.all are
+    // serialised here so the client never receives overlapping queries (deprecated in pg@9).
+    const run = (store.tail || Promise.resolve()).catch(() => {}).then(() => store.client.query(text, params));
+    store.tail = run;
+    return run;
+  }
+};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DUMMY_PASSWORD_HASH = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`;
+function rateLimited(map, key, limit, windowMs) {
+  const now = Date.now();
+  const recent = (map.get(key) || []).filter(t => now - t < windowMs);
+  map.set(key, recent);
+  if (map.size > 50000) map.clear();
+  return recent.length >= limit;
+}
+function noteAttempt(map, key) { const list = map.get(key) || []; list.push(Date.now()); map.set(key, list); }
 
 class HttpError extends Error {
   constructor(status, message, code = 'request_error') { super(message); this.status = status; this.code = code; }
@@ -20,6 +48,9 @@ class HttpError extends Error {
 const sha256 = (v) => createHash('sha256').update(v).digest('hex');
 const randomToken = () => randomBytes(32).toString('base64url');
 const json = (res, status, body, headers = {}) => {
+  // Inside a request transaction the response is held until COMMIT succeeds, so a client never
+  // receives success for work that was rolled back.
+  if (res.mgtDeferred) { res.mgtPending = { status, body, headers }; return; }
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
@@ -117,48 +148,86 @@ async function dbIdentityCheck() {
     throw new Error('Connected PostgreSQL identity, role privileges, version, server address or port does not match the authorised restricted MGT runtime target.');
   }
 }
-async function getActor(req) {
+// Runs fn on a dedicated pooled connection inside its own transaction with the given context.
+// Used for work that must commit independently of the request transaction (session resolution,
+// failed-login and access-denial audit records, background workers).
+async function withOwnTransaction(context, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await applyContext(client, context);
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; }
+  finally { client.release(); }
+}
+async function applyContext(client, context) {
+  const actor = context.actor || null;
+  await client.query(`SELECT set_config('mgt.context',$1,true),set_config('mgt.user_id',$2,true),set_config('mgt.customer_id',$3,true),
+      set_config('mgt.staff_id',$4,true),set_config('mgt.staff_scope',$5,true),set_config('mgt.branch_ids',$6,true),set_config('mgt.request_id',$7,true)`,
+    [context.kind, actor?.id || '', actor?.customer_id || '', actor?.staff_id || '',
+      actor?.account_type === 'staff' ? (actor.has_global_assignment ? 'global' : 'branch') : '',
+      actor?.branch_ids?.length ? `{${actor.branch_ids.join(',')}}` : '{}', context.requestId || '']);
+}
+function currentRequest() { return requestStore.getStore() || null; }
+// Temporarily elevates the current request transaction to the trusted system context for a
+// server-controlled lookup (never for request-supplied SQL), then restores the caller context.
+async function asSystem(fn) {
+  const store = currentRequest();
+  await applyContext(store.client, { kind: 'system', requestId: store.context.requestId });
+  try { return await fn(store.client); }
+  finally { await applyContext(store.client, store.context); }
+}
+async function getActor(req, requestId) {
   const token = cookieValue(req, COOKIE);
-  if (!token) return null;
-  const result = await pool.query(`
-    SELECT u.id, u.email, u.account_type, u.customer_id, u.staff_id, u.status,
-           c.display_name AS customer_name, sp.display_name AS staff_name, sp.branch_id,
-           s.id AS session_id, s.expires_at
-    FROM public.auth_sessions s
-    JOIN public.auth_users u ON u.id = s.user_id
-    LEFT JOIN public.customers c ON c.id = u.customer_id
-    LEFT JOIN public.staff_profiles sp ON sp.id = u.staff_id
-    WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now() AND u.status = 'active'
-      AND ((u.account_type='customer' AND c.status='active') OR (u.account_type='staff' AND sp.status='active'))
-    LIMIT 1`, [sha256(token)]);
-  if (!result.rowCount) return null;
-  const actor = result.rows[0];
-  actor.permissions = new Set();
-  actor.global_permissions = new Set();
-  actor.roles = [];
-  if (actor.account_type === 'staff') {
-    actor.branch_ids = [];
-    const roles = await pool.query(`
-      SELECT r.code, r.name, ur.branch_id, p.code AS permission
-      FROM public.staff_user_roles ur
-      JOIN public.staff_roles r ON r.id = ur.role_id
-      LEFT JOIN public.staff_role_permissions rp ON rp.role_id = r.id
-      LEFT JOIN public.staff_permissions p ON p.code = rp.permission_code
-      WHERE ur.staff_id = $1`, [actor.staff_id]);
-    for (const row of roles.rows) {
-      if (!actor.roles.includes(row.code)) actor.roles.push(row.code);
-      if (row.branch_id !== null && !actor.branch_ids.includes(row.branch_id)) actor.branch_ids.push(row.branch_id);
-      if (row.permission) {
-        actor.permissions.add(row.permission);
-        if (row.branch_id === null) actor.global_permissions.add(row.permission);
+  if (!token || token.length > 200) return null;
+  return withOwnTransaction({ kind: 'auth', requestId }, async client => {
+    const result = await client.query(`
+      SELECT u.id, u.email, u.account_type, u.customer_id, u.staff_id, u.status,
+             c.display_name AS customer_name, sp.display_name AS staff_name, sp.branch_id,
+             s.id AS session_id, s.expires_at, (s.last_seen_at < now() - interval '1 minute') AS touch_due
+      FROM public.auth_sessions s
+      JOIN public.auth_users u ON u.id = s.user_id
+      LEFT JOIN public.customers c ON c.id = u.customer_id
+      LEFT JOIN public.staff_profiles sp ON sp.id = u.staff_id
+      WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now() AND u.status = 'active'
+        AND s.last_seen_at > now() - make_interval(mins => $2::int)
+        AND ((u.account_type='customer' AND c.status='active') OR (u.account_type='staff' AND sp.status='active'))
+      LIMIT 1`, [sha256(token), SESSION_IDLE_MINUTES]);
+    if (!result.rowCount) return null;
+    const actor = result.rows[0];
+    if (actor.touch_due) await client.query(`UPDATE public.auth_sessions SET last_seen_at=now() WHERE id=$1`, [actor.session_id]);
+    delete actor.touch_due;
+    actor.permissions = new Set();
+    actor.global_permissions = new Set();
+    actor.roles = [];
+    actor.has_global_assignment = false;
+    if (actor.account_type === 'staff') {
+      actor.branch_ids = [];
+      const roles = await client.query(`
+        SELECT r.code, r.name, ur.branch_id, p.code AS permission
+        FROM public.staff_user_roles ur
+        JOIN public.staff_roles r ON r.id = ur.role_id
+        LEFT JOIN public.staff_role_permissions rp ON rp.role_id = r.id
+        LEFT JOIN public.staff_permissions p ON p.code = rp.permission_code
+        WHERE ur.staff_id = $1`, [actor.staff_id]);
+      for (const row of roles.rows) {
+        if (!actor.roles.includes(row.code)) actor.roles.push(row.code);
+        if (row.branch_id === null) actor.has_global_assignment = true;
+        if (row.branch_id !== null && !actor.branch_ids.includes(row.branch_id)) actor.branch_ids.push(row.branch_id);
+        if (row.permission) {
+          actor.permissions.add(row.permission);
+          if (row.branch_id === null) actor.global_permissions.add(row.permission);
+        }
       }
+      if (!actor.branch_ids.length && actor.branch_id) actor.branch_ids.push(actor.branch_id);
+    } else {
+      actor.permissions.add('customer.self.read');
+      actor.permissions.add('customer.self.manage');
     }
-    if (!actor.branch_ids.length && actor.branch_id) actor.branch_ids.push(actor.branch_id);
-  } else {
-    actor.permissions.add('customer.self.read');
-    actor.permissions.add('customer.self.manage');
-  }
-  return actor;
+    return actor;
+  });
 }
 function requireActor(actor) { if (!actor) throw new HttpError(401, 'Sign in to continue.', 'unauthenticated'); return actor; }
 function requireStaff(actor) { requireActor(actor); if (actor.account_type !== 'staff') throw new HttpError(403, 'Staff access is required.', 'forbidden'); }
@@ -183,11 +252,21 @@ async function setActorContext(client, actor, reason) {
   await client.query(`SELECT set_config('mgt.actor_id',$1,true),set_config('mgt.change_reason',$2,true)`,
     [reference || '', String(reason || 'Authenticated workflow action').slice(0,500)]);
 }
-async function audit(client, actor, action, entityType, entityId, beforeState, afterState, reason = '') {
-  await client.query(`INSERT INTO public.audit_events(actor_type,actor_reference,action,entity_type,entity_id,before_state,after_state,reason)
-    VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8)`,
+// Audit records are written in the same transaction as the business change they describe.
+// actor_reference/actor_roles always come from the authenticated session, never the request body.
+async function audit(client, actor, action, entityType, entityId, beforeState, afterState, reason = '', extra = {}) {
+  const requestId = currentRequest()?.context?.requestId || extra.requestId || null;
+  await client.query(`INSERT INTO public.audit_events(actor_type,actor_reference,action,entity_type,entity_id,before_state,after_state,reason,correlation_id,actor_roles,branch_id,outcome)
+    VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10,$11,$12)`,
     [actor?.account_type || 'system', actor?.id || null, action, entityType, entityId || null,
-      beforeState == null ? null : JSON.stringify(beforeState), afterState == null ? null : JSON.stringify(afterState), reason]);
+      beforeState == null ? null : JSON.stringify(beforeState), afterState == null ? null : JSON.stringify(afterState), String(reason || '').slice(0,1000),
+      requestId && UUID_RE.test(requestId) ? requestId : null, actor?.roles || [], extra.branchId || null, extra.outcome || 'success']);
+}
+// Security events that must survive a rolled-back request (failed login, access denial).
+async function securityAudit({ actor = null, action, entityType = 'security', entityId = null, details = {}, outcome, requestId }) {
+  try {
+    await withOwnTransaction({ kind: 'system', requestId }, client => audit(client, actor, action, entityType, entityId, null, details, '', { outcome, requestId }));
+  } catch (error) { console.error('MGT security audit write failed:', error.message); }
 }
 async function createSession(client, userId, req, res) {
   const token = randomToken();
@@ -196,11 +275,31 @@ async function createSession(client, userId, req, res) {
     VALUES($1,$2,$3,$4,$5)`, [userId, sha256(token), expires, String(req.headers['user-agent'] || '').slice(0,500), sha256(String(req.socket.remoteAddress || ''))]);
   res.setHeader('set-cookie', cookieHeader(token, SESSION_DAYS * 86400));
 }
+// Existing workflow code calls transaction(fn). The whole request is already one transaction with
+// the caller's identity context, so fn runs on that same connection: all business changes and
+// their audit records commit or roll back together.
 async function transaction(fn) {
+  const store = currentRequest();
+  if (!store?.client) throw new Error('transaction() called outside a request context.');
+  return fn(store.client);
+}
+async function withRequestContext(context, res, fn) {
   const client = await pool.connect();
-  try { await client.query('BEGIN'); const result = await fn(client); await client.query('COMMIT'); return result; }
-  catch (e) { await client.query('ROLLBACK'); throw e; }
-  finally { client.release(); }
+  res.mgtDeferred = true; res.mgtPending = null;
+  try {
+    await client.query('BEGIN');
+    await applyContext(client, context);
+    await requestStore.run({ client, context }, fn);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.mgtDeferred = false; res.mgtPending = null;
+    if (!res.headersSent) res.removeHeader('set-cookie');
+    throw error;
+  } finally { client.release(); }
+  res.mgtDeferred = false;
+  const pending = res.mgtPending; res.mgtPending = null;
+  if (pending) json(res, pending.status, pending.body, pending.headers);
 }
 const routeMatch = (path, regex) => path.match(regex);
 
@@ -226,28 +325,52 @@ async function configuredPrice(client, { serviceId, branchId = null, segment = '
 }
 async function enqueueNotification(client, { customerId = null, staffId = null, template, eventType, eventId, payload = {}, key }) {
   if (!customerId && !staffId) return null;
-  const r=await client.query(`INSERT INTO public.notifications(customer_id,staff_id,channel,template_code,payload,status,idempotency_key,event_type,event_id)
-    VALUES($1,$2,'in_app',$3,$4::jsonb,'queued',$5,$6,$7)
-    ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id`,
-    [customerId,staffId,template,JSON.stringify(payload),key,eventType,eventId]);
-  return r.rows[0]?.id || null;
+  // Phase 8: under RLS, INSERT ... ON CONFLICT requires the inserting context to be able to SELECT
+  // the conflicting row, which staff/customer contexts deliberately cannot do for other recipients'
+  // notifications. A savepoint-guarded plain INSERT keeps idempotency (unique index) without
+  // widening read access: a duplicate key is rolled back to the savepoint and treated as a no-op.
+  await client.query('SAVEPOINT mgt_notification_enqueue');
+  try {
+    const r=await client.query(`INSERT INTO public.notifications(customer_id,staff_id,channel,template_code,payload,status,idempotency_key,event_type,event_id)
+      VALUES($1,$2,'in_app',$3,$4::jsonb,'queued',$5,$6,$7)`,
+      [customerId,staffId,template,JSON.stringify(payload),key,eventType,eventId]);
+    await client.query('RELEASE SAVEPOINT mgt_notification_enqueue');
+    return r.rowCount;
+  } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT mgt_notification_enqueue');
+    if (error.code === '23505') return 0;
+    throw error;
+  }
 }
 
-async function handle(req, res) {
+async function handle(req, res, requestId) {
   const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
   const path = url.pathname;
   const method = req.method || 'GET';
   if (method === 'OPTIONS') { res.writeHead(204, { 'allow': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' }); return res.end(); }
   if (method !== 'GET') assertSameOrigin(req);
   const body = ['POST','PUT','PATCH','DELETE'].includes(method) ? await readBody(req) : {};
-  const actor = await getActor(req);
+  const actor = await getActor(req, requestId);
+  req.mgtActor = actor;
+  // Authentication and provider-callback endpoints establish identity themselves and run in
+  // narrowly scoped trusted contexts; every other request runs as the authenticated principal.
+  const kind = path.startsWith('/api/auth/') ? 'auth'
+    : path.startsWith('/api/integrations/') ? 'integration'
+    : actor ? (actor.account_type === 'customer' ? 'customer' : 'staff') : 'anonymous';
+  return withRequestContext({ kind, actor, requestId }, res, () => routes(req, res, url, path, method, body, actor));
+}
+
+async function routes(req, res, url, path, method, body, actor) {
 
   if (method === 'GET' && path === '/api/health') {
-    const r = await pool.query(`SELECT current_database() AS database, current_user AS role, current_setting('server_version') AS postgres_version`);
+    const r = await db.query(`SELECT current_database() AS database, current_user AS role, current_setting('server_version') AS postgres_version`);
     return json(res, 200, { status: 'ok', database: r.rows[0].database, role: r.rows[0].role, postgres_version: r.rows[0].postgres_version });
   }
 
   if (method === 'POST' && path === '/api/auth/register') {
+    const registrationKey = String(req.socket.remoteAddress || 'unknown');
+    if (rateLimited(registrationAttempts, registrationKey, 20, 60 * 60 * 1000)) throw new HttpError(429,'Too many registration attempts. Try again later.','rate_limited');
+    noteAttempt(registrationAttempts, registrationKey);
     const email = emailValue(body.email); const password = passwordValue(body.password);
     const displayName = requiredString(body.display_name, 'Name', 160);
     const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0,40) : null;
@@ -260,7 +383,7 @@ async function handle(req, res) {
       await audit(client,{id:u.rows[0].id,account_type:'customer'},'customer.registered','customer',c.rows[0].id,null,{email});
       return { customer:c.rows[0], user:u.rows[0] };
     });
-    await createSession(pool, created.user.id, req, res);
+    await createSession(db, created.user.id, req, res);
     return json(res,201,{user:{id:created.user.id,email:created.user.email,account_type:'customer'},customer:created.customer});
   }
 
@@ -270,12 +393,16 @@ async function handle(req, res) {
     const recent = loginAttempts.get(attemptKey) || [];
     const activeAttempts = recent.filter(t => Date.now() - t < 15 * 60 * 1000);
     if (activeAttempts.length >= 8) throw new HttpError(429,'Too many sign-in attempts. Try again later.','rate_limited');
-    const result = await pool.query(`SELECT u.id,u.email,u.password_hash,u.account_type,u.customer_id,u.staff_id,u.status,
+    const result = await db.query(`SELECT u.id,u.email,u.password_hash,u.account_type,u.customer_id,u.staff_id,u.status,
       CASE WHEN u.account_type='customer' THEN c.status ELSE sp.status END AS profile_status
       FROM public.auth_users u LEFT JOIN public.customers c ON c.id=u.customer_id LEFT JOIN public.staff_profiles sp ON sp.id=u.staff_id WHERE lower(u.email)=lower($1)`,[email]);
     const user = result.rows[0];
-    if (!user || user.status !== 'active' || user.profile_status !== 'active' || !(await verifyPassword(String(body.password || ''),user.password_hash))) {
+    // Always run the password KDF so response timing does not reveal whether an account exists.
+    const passwordOk = await verifyPassword(String(body.password || '').slice(0,200), user?.password_hash || DUMMY_PASSWORD_HASH);
+    if (!user || user.status !== 'active' || user.profile_status !== 'active' || !passwordOk) {
       loginAttempts.set(attemptKey,[...activeAttempts,Date.now()]);
+      await securityAudit({ actor: user ? { id: user.id, account_type: user.account_type } : null, action: 'auth.login_failed', entityType: 'auth_user', entityId: user?.id || null,
+        details: { email, reason: !user ? 'unknown_account' : (user.status !== 'active' || user.profile_status !== 'active') ? 'account_inactive' : 'invalid_password' }, outcome: 'failed', requestId: currentRequest()?.context?.requestId });
       throw new HttpError(401,'Email or password is incorrect.','invalid_credentials');
     }
     loginAttempts.delete(attemptKey);
@@ -283,17 +410,18 @@ async function handle(req, res) {
       await client.query('UPDATE public.auth_users SET last_login_at=now(),updated_at=now() WHERE id=$1',[user.id]);
       await audit(client,{id:user.id,account_type:user.account_type},'auth.login','auth_user',user.id,null,{account_type:user.account_type});
     });
-    await createSession(pool,user.id,req,res);
-    const roles=user.staff_id?(await pool.query(`SELECT DISTINCT r.code FROM public.staff_user_roles ur JOIN public.staff_roles r ON r.id=ur.role_id WHERE ur.staff_id=$1 ORDER BY r.code`,[user.staff_id])).rows.map(x=>x.code):[];
+    await createSession(db,user.id,req,res);
+    const roles=user.staff_id?(await db.query(`SELECT DISTINCT r.code FROM public.staff_user_roles ur JOIN public.staff_roles r ON r.id=ur.role_id WHERE ur.staff_id=$1 ORDER BY r.code`,[user.staff_id])).rows.map(x=>x.code):[];
     return json(res,200,{user:{id:user.id,email:user.email,account_type:user.account_type,roles}});
   }
   if(method==='POST'&&path==='/api/customer/password'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const currentPassword=String(body.current_password||''),nextPassword=passwordValue(body.new_password);
+    if(rateLimited(passwordChangeAttempts,actor.id,8,15*60*1000))throw new HttpError(429,'Too many password change attempts. Try again later.','rate_limited');
+    const currentPassword=String(body.current_password||'').slice(0,200),nextPassword=passwordValue(body.new_password);
     if(currentPassword===nextPassword)throw new HttpError(400,'Choose a password different from your current password.');
     await transaction(async client=>{
       const user=await client.query(`SELECT password_hash FROM public.auth_users WHERE id=$1 AND customer_id=$2 AND status='active' FOR UPDATE`,[actor.id,actor.customer_id]);
-      if(!user.rowCount||!(await verifyPassword(currentPassword,user.rows[0].password_hash)))throw new HttpError(400,'Current password is incorrect.');
+      if(!user.rowCount||!(await verifyPassword(currentPassword,user.rows[0].password_hash))){noteAttempt(passwordChangeAttempts,actor.id);throw new HttpError(400,'Current password is incorrect.');}
       const hash=await hashPassword(nextPassword);
       await client.query(`UPDATE public.auth_users SET password_hash=$1,password_changed_at=now(),updated_at=now() WHERE id=$2`,[hash,actor.id]);
       await client.query(`UPDATE public.auth_sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL`,[actor.id,actor.session_id]);
@@ -305,24 +433,28 @@ async function handle(req, res) {
 
   if (method === 'POST' && path === '/api/auth/logout') {
     const token = cookieValue(req,COOKIE);
-    if (token) await pool.query('UPDATE public.auth_sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL',[sha256(token)]);
+    if (token) {
+      const revoked = await db.query('UPDATE public.auth_sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL RETURNING id,user_id',[sha256(token)]);
+      if (revoked.rowCount) await audit(db, actor || { id: revoked.rows[0].user_id, account_type: 'system' }, 'auth.logout', 'auth_session', revoked.rows[0].id, null, { session_revoked: true });
+    }
     res.setHeader('set-cookie',cookieHeader('',0));
     return json(res,200,{ok:true});
   }
   if (method === 'GET' && path === '/api/auth/me') {
     if (!actor) return json(res,200,{user:null});
-    return json(res,200,{user:{id:actor.id,email:actor.email,account_type:actor.account_type,display_name:actor.customer_name || actor.staff_name,roles:actor.roles}});
+    return json(res,200,{user:{id:actor.id,email:actor.email,account_type:actor.account_type,display_name:actor.customer_name || actor.staff_name,roles:actor.roles,
+      permissions:[...actor.permissions].sort(),global_permissions:[...actor.global_permissions].sort(),session_idle_minutes:SESSION_IDLE_MINUTES}});
   }
 
   if(method==='GET'&&path==='/api/public/capacity-slots'){
     const serviceId=requiredString(url.searchParams.get('service_id'),'Service',64);
     const mode=requiredString(url.searchParams.get('mode'),'Fulfilment mode',40);
     const branchId=url.searchParams.get('branch_id');
-    const service=await pool.query(`SELECT 1 FROM public.public_service_catalogue WHERE service_id=$1 AND bookable AND $2=ANY(fulfilment_modes)`,[serviceId,mode]);
+    const service=await db.query(`SELECT 1 FROM public.public_service_catalogue WHERE service_id=$1 AND bookable AND $2=ANY(fulfilment_modes)`,[serviceId,mode]);
     if(!service.rowCount) return json(res,200,{slots:[]});
     const values=[serviceId,mode]; let branchFilter='';
     if(branchId){values.push(branchId);branchFilter=`AND branch_id=$${values.length}`;}
-    const r=await pool.query(`SELECT id,branch_id,starts_at,ends_at,capacity,reserved,capacity-reserved AS remaining
+    const r=await db.query(`SELECT id,branch_id,starts_at,ends_at,capacity,reserved,capacity-reserved AS remaining
       FROM public.service_capacity_slots WHERE service_id=$1 AND fulfilment_mode=$2 AND status='open'
       AND starts_at>now() AND reserved<capacity ${branchFilter} ORDER BY starts_at LIMIT 50`,values);
     return json(res,200,{slots:r.rows});
@@ -333,26 +465,26 @@ async function handle(req, res) {
     const values=[]; let filter='';
     if(serviceId){values.push(serviceId);filter+=` AND a.service_id=$${values.length}`;}
     if(mode){values.push(mode);filter+=` AND a.fulfilment_mode=$${values.length}`;}
-    const r = await pool.query(`SELECT b.id,b.code,b.name,b.address,
+    const r = await db.query(`SELECT b.id,b.code,b.name,b.address,
       array_agg(DISTINCT a.fulfilment_mode) FILTER (WHERE a.is_enabled) AS fulfilment_modes
       FROM public.branches b JOIN public.branch_service_availability a ON a.branch_id=b.id
       WHERE b.is_active AND a.is_enabled ${filter} GROUP BY b.id ORDER BY b.name`,values);
     return json(res,200,{branches:r.rows});
   }
   if(method==='GET'&&path==='/api/public/zones'){
-    const r=await pool.query(`SELECT id,code,name,description FROM public.service_zones WHERE is_active ORDER BY name`);
+    const r=await db.query(`SELECT id,code,name,description FROM public.service_zones WHERE is_active ORDER BY name`);
     return json(res,200,{zones:r.rows});
   }
 
   if (method === 'GET' && path === '/api/public/services') {
-    const r = await pool.query(`SELECT service_id AS id,code,name,description,service_family,customer_segment,fulfilment_modes,pricing_basis,quote_request_enabled,bookable
+    const r = await db.query(`SELECT service_id AS id,code,name,description,service_family,customer_segment,fulfilment_modes,pricing_basis,quote_request_enabled,bookable
       FROM public.public_service_catalogue ORDER BY service_family,name`);
     return json(res,200,{services:r.rows});
   }
 
   if(method==='GET'&&path==='/api/customer/overview'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const r=await pool.query(`WITH invoice_balances AS (
+    const r=await db.query(`WITH invoice_balances AS (
         SELECT i.currency,GREATEST(i.total-COALESCE(p.paid,0),0)::numeric(14,2) AS balance
         FROM public.invoices i LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM public.payments WHERE invoice_id=i.id AND customer_id=i.customer_id AND status='succeeded') p ON true
         WHERE i.customer_id=$1
@@ -371,7 +503,7 @@ async function handle(req, res) {
 
   if (method === 'GET' && path === '/api/customer/profile') {
     requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403,'Customer account required.');
-    const r = await pool.query(`SELECT id,display_name,email,phone,business_name,customer_type,communication_preferences FROM public.customers WHERE id=$1 AND status='active'`,[actor.customer_id]);
+    const r = await db.query(`SELECT id,display_name,email,phone,business_name,customer_type,communication_preferences FROM public.customers WHERE id=$1 AND status='active'`,[actor.customer_id]);
     return json(res,200,{customer:r.rows[0] || null});
   }
   if (method === 'PUT' && path === '/api/customer/profile') {
@@ -392,14 +524,14 @@ async function handle(req, res) {
   }
   if (method === 'GET' && path === '/api/customer/addresses') {
     requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403,'Customer account required.');
-    const r = await pool.query(`SELECT id,label,address,zone_id,access_instructions,is_default FROM public.customer_addresses WHERE customer_id=$1 ORDER BY is_default DESC,created_at`,[actor.customer_id]);
+    const r = await db.query(`SELECT id,label,address,zone_id,access_instructions,is_default FROM public.customer_addresses WHERE customer_id=$1 ORDER BY is_default DESC,created_at`,[actor.customer_id]);
     return json(res,200,{addresses:r.rows});
   }
   if (method === 'POST' && path === '/api/customer/addresses') {
     requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403,'Customer account required.');
     const addressValue=customerAddressValue(body.address);
     const zoneId=body.zone_id||null;
-    if(zoneId){const z=await pool.query(`SELECT id FROM public.service_zones WHERE id=$1 AND is_active`,[zoneId]);if(!z.rowCount)throw new HttpError(400,'Selected service zone is not active.');}
+    if(zoneId){const z=await db.query(`SELECT id FROM public.service_zones WHERE id=$1 AND is_active`,[zoneId]);if(!z.rowCount)throw new HttpError(400,'Selected service zone is not active.');}
     const address=await transaction(async client=>{
       await client.query(`SELECT id FROM public.customers WHERE id=$1 FOR UPDATE`,[actor.customer_id]);
       const hasDefault=await client.query(`SELECT 1 FROM public.customer_addresses WHERE customer_id=$1 AND is_default LIMIT 1`,[actor.customer_id]);
@@ -417,7 +549,7 @@ async function handle(req, res) {
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     const addressValue=customerAddressValue(body.address);
     const zoneId=body.zone_id||null;
-    if(zoneId){const z=await pool.query(`SELECT id FROM public.service_zones WHERE id=$1 AND is_active`,[zoneId]);if(!z.rowCount)throw new HttpError(400,'Selected service zone is not active.');}
+    if(zoneId){const z=await db.query(`SELECT id FROM public.service_zones WHERE id=$1 AND is_active`,[zoneId]);if(!z.rowCount)throw new HttpError(400,'Selected service zone is not active.');}
     const updated=await transaction(async client=>{
       await client.query(`SELECT id FROM public.customers WHERE id=$1 FOR UPDATE`,[actor.customer_id]);
       const old=await client.query(`SELECT * FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 FOR UPDATE`,[customerAddressRoute[1],actor.customer_id]);
@@ -450,7 +582,7 @@ async function handle(req, res) {
   if(method==='GET'&&customerBookingDetail){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     const id=customerBookingDetail[1];
-    const booking=await pool.query(`SELECT b.id,b.booking_number,b.status,b.service_id,b.branch_id,b.capacity_slot_id,b.address_id,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,
+    const booking=await db.query(`SELECT b.id,b.booking_number,b.status,b.service_id,b.branch_id,b.capacity_slot_id,b.address_id,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,
       b.estimated_total,b.customer_notes,b.scope_snapshot,b.price_snapshot,b.created_at,b.updated_at,
       s.name AS service_name,s.description AS service_description,s.service_family,
       br.name AS branch_name,br.address AS branch_address,
@@ -467,9 +599,9 @@ async function handle(req, res) {
     if(!booking.rowCount)throw new HttpError(404,'Booking not found.');
     const b=booking.rows[0];
     const [bookingEvents,orderEvents,fulfilment]=await Promise.all([
-      pool.query(`SELECT from_status,to_status,reason,created_at FROM public.booking_events WHERE booking_id=$1 ORDER BY created_at`,[id]),
-      b.service_order_id?pool.query(`SELECT from_status,to_status,reason,created_at FROM public.service_order_events WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]},
-      b.service_order_id?pool.query(`SELECT leg_type,status,scheduled_start,scheduled_end,completed_at FROM public.fulfilment_legs WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]}
+      db.query(`SELECT from_status,to_status,reason,created_at FROM public.booking_events WHERE booking_id=$1 ORDER BY created_at`,[id]),
+      b.service_order_id?db.query(`SELECT from_status,to_status,reason,created_at FROM public.service_order_events WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]},
+      b.service_order_id?db.query(`SELECT leg_type,status,scheduled_start,scheduled_end,completed_at FROM public.fulfilment_legs WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]}
     ]);
     const timeline=[...bookingEvents.rows.map(e=>({...e,source:'booking'})),...orderEvents.rows.map(e=>({...e,source:'service_order'}))]
       .sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime())
@@ -481,7 +613,7 @@ async function handle(req, res) {
   const customerInvoiceDetail=routeMatch(path,/^\/api\/customer\/invoices\/([0-9a-f-]+)$/i);
   if(method==='GET'&&customerInvoiceDetail){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const r=await pool.query(`SELECT i.id,i.invoice_number,i.service_order_id,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,
+    const r=await db.query(`SELECT i.id,i.invoice_number,i.service_order_id,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,
       o.order_number,b.booking_number,s.name AS service_name,
       COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0)::numeric(14,2) AS amount_paid,
       GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0)::numeric(14,2) AS outstanding_balance
@@ -489,8 +621,8 @@ async function handle(req, res) {
       JOIN public.bookings b ON b.id=o.booking_id AND b.customer_id=i.customer_id JOIN public.services s ON s.id=b.service_id
       WHERE i.id=$1 AND i.customer_id=$2`,[customerInvoiceDetail[1],actor.customer_id]);
     if(!r.rowCount)throw new HttpError(404,'Invoice not found.');
-    const payments=await pool.query(`SELECT id,provider,provider_reference,amount,currency,status,received_at,created_at FROM public.payments WHERE invoice_id=$1 AND customer_id=$2 ORDER BY created_at DESC`,[customerInvoiceDetail[1],actor.customer_id]);
-    const refunds=await pool.query(`SELECT r.id,r.amount,r.reason,r.status,r.created_at,r.updated_at FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id WHERE p.invoice_id=$1 AND p.customer_id=$2 ORDER BY r.created_at DESC`,[customerInvoiceDetail[1],actor.customer_id]);
+    const payments=await db.query(`SELECT id,provider,provider_reference,amount,currency,status,received_at,created_at FROM public.payments WHERE invoice_id=$1 AND customer_id=$2 ORDER BY created_at DESC`,[customerInvoiceDetail[1],actor.customer_id]);
+    const refunds=await db.query(`SELECT r.id,r.amount,r.reason,r.status,r.created_at,r.updated_at FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id WHERE p.invoice_id=$1 AND p.customer_id=$2 ORDER BY r.created_at DESC`,[customerInvoiceDetail[1],actor.customer_id]);
     return json(res,200,{invoice:r.rows[0],payments:payments.rows,refunds:refunds.rows});
   }
 
@@ -503,12 +635,12 @@ async function handle(req, res) {
   if(method==='GET'&&path==='/api/customer/payments'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     const [payments,refunds]=await Promise.all([
-      pool.query(`SELECT p.id,p.provider,p.provider_reference,p.amount,p.currency,p.status,p.received_at,p.created_at,
+      db.query(`SELECT p.id,p.provider,p.provider_reference,p.amount,p.currency,p.status,p.received_at,p.created_at,
         i.id AS invoice_id,i.invoice_number,o.order_number FROM public.payments p
         LEFT JOIN public.invoices i ON i.id=p.invoice_id AND i.customer_id=p.customer_id
         JOIN public.service_orders o ON o.id=p.service_order_id AND o.customer_id=p.customer_id
         WHERE p.customer_id=$1 ORDER BY p.created_at DESC LIMIT 200`,[actor.customer_id]),
-      pool.query(`SELECT r.id,r.payment_id,r.amount,r.reason,r.status,r.provider_reference,r.created_at,r.updated_at,
+      db.query(`SELECT r.id,r.payment_id,r.amount,r.reason,r.status,r.provider_reference,r.created_at,r.updated_at,
         p.provider,p.currency,p.invoice_id,i.invoice_number FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id
         LEFT JOIN public.invoices i ON i.id=p.invoice_id AND i.customer_id=p.customer_id
         WHERE p.customer_id=$1 ORDER BY r.created_at DESC LIMIT 200`,[actor.customer_id])
@@ -518,7 +650,7 @@ async function handle(req, res) {
 
   if(method==='GET'&&path==='/api/customer/support'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const r=await pool.query(`SELECT t.id,t.ticket_number,t.category,t.subject,t.status,t.priority,t.booking_id,t.service_order_id,t.invoice_id,t.created_at,t.updated_at,
+    const r=await db.query(`SELECT t.id,t.ticket_number,t.category,t.subject,t.status,t.priority,t.booking_id,t.service_order_id,t.invoice_id,t.created_at,t.updated_at,
       (SELECT count(*)::int FROM public.support_messages m WHERE m.ticket_id=t.id AND m.is_internal=false) AS message_count
       FROM public.support_tickets t WHERE t.customer_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor.customer_id]);
     return json(res,200,{tickets:r.rows});
@@ -539,8 +671,11 @@ async function handle(req, res) {
       await client.query(`INSERT INTO public.support_messages(ticket_id,customer_id,author_type,author_user_id,body) VALUES($1,$2,'customer',$3,$4)`,[t.rows[0].id,actor.customer_id,actor.id,message]);
       await client.query(`INSERT INTO public.support_ticket_events(ticket_id,customer_id,from_status,to_status,actor_type,actor_user_id,reason) VALUES($1,$2,NULL,'open','customer',$3,'Customer created support request')`,[t.rows[0].id,actor.customer_id,actor.id]);
       await audit(client,actor,'support.ticket.created','support_ticket',t.rows[0].id,null,t.rows[0]);
-      const supportStaff=await client.query(`SELECT DISTINCT sp.id FROM public.staff_profiles sp JOIN public.staff_user_roles ur ON ur.staff_id=sp.id JOIN public.staff_role_permissions rp ON rp.role_id=ur.role_id JOIN public.staff_permissions p ON p.code=rp.permission_code LEFT JOIN public.bookings linked_booking ON linked_booking.id=$1 WHERE p.code='customer.support' AND sp.status='active' AND (ur.branch_id IS NULL OR linked_booking.branch_id IS NULL OR ur.branch_id=linked_booking.branch_id)`,[bookingId]);
-      for(const staff of supportStaff.rows)await enqueueNotification(client,{staffId:staff.id,template:'support_ticket_created',eventType:'support.ticket.created',eventId:t.rows[0].id,payload:{ticket_number:number,subject},key:`support:${t.rows[0].id}:created:${staff.id}`});
+      // Staff directory lookup is not visible to the customer context; run it as a trusted server step.
+      const supportStaff=await asSystem(systemClient=>systemClient.query(`SELECT DISTINCT sp.id FROM public.staff_profiles sp JOIN public.staff_user_roles ur ON ur.staff_id=sp.id JOIN public.staff_role_permissions rp ON rp.role_id=ur.role_id JOIN public.staff_permissions p ON p.code=rp.permission_code LEFT JOIN public.bookings linked_booking ON linked_booking.id=$1 WHERE p.code='customer.support' AND sp.status='active' AND (ur.branch_id IS NULL OR linked_booking.branch_id IS NULL OR ur.branch_id=linked_booking.branch_id)`,[bookingId]));
+      // Staff-addressed notifications cannot be written from the customer context (RLS p_customer_enqueue);
+      // the fan-out is a trusted server step, run in system context and scoped to the ticket just created.
+      await asSystem(async systemClient=>{for(const staff of supportStaff.rows)await enqueueNotification(systemClient,{staffId:staff.id,template:'support_ticket_created',eventType:'support.ticket.created',eventId:t.rows[0].id,payload:{ticket_number:number,subject},key:`support:${t.rows[0].id}:created:${staff.id}`});});
       return t.rows[0];
     });
     return json(res,201,{ticket});
@@ -548,11 +683,11 @@ async function handle(req, res) {
   const customerSupportTicket=routeMatch(path,/^\/api\/customer\/support\/([0-9a-f-]+)(?:\/(messages))?$/i);
   if(method==='GET'&&customerSupportTicket){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const t=await pool.query(`SELECT id,ticket_number,category,subject,status,priority,booking_id,service_order_id,invoice_id,created_at,updated_at FROM public.support_tickets WHERE id=$1 AND customer_id=$2`,[customerSupportTicket[1],actor.customer_id]);
+    const t=await db.query(`SELECT id,ticket_number,category,subject,status,priority,booking_id,service_order_id,invoice_id,created_at,updated_at FROM public.support_tickets WHERE id=$1 AND customer_id=$2`,[customerSupportTicket[1],actor.customer_id]);
     if(!t.rowCount)throw new HttpError(404,'Support request not found.');
     const [messages,events]=await Promise.all([
-      pool.query(`SELECT id,author_type,body,created_at FROM public.support_messages WHERE ticket_id=$1 AND is_internal=false ORDER BY created_at`,[customerSupportTicket[1]]),
-      pool.query(`SELECT from_status,to_status,actor_type,created_at FROM public.support_ticket_events WHERE ticket_id=$1 ORDER BY created_at`,[customerSupportTicket[1]])
+      db.query(`SELECT id,author_type,body,created_at FROM public.support_messages WHERE ticket_id=$1 AND is_internal=false ORDER BY created_at`,[customerSupportTicket[1]]),
+      db.query(`SELECT from_status,to_status,actor_type,created_at FROM public.support_ticket_events WHERE ticket_id=$1 ORDER BY created_at`,[customerSupportTicket[1]])
     ]);
     return json(res,200,{ticket:t.rows[0],messages:messages.rows,events:events.rows});
   }
@@ -576,22 +711,23 @@ async function handle(req, res) {
 
   if(method==='GET'&&path==='/api/ops/support'){
     requirePermission(actor,'customer.support');
-    const r=await pool.query(`SELECT t.id,t.ticket_number,t.category,t.subject,t.status,t.priority,t.created_at,t.updated_at,
+    const r=await db.query(`SELECT t.id,t.ticket_number,t.category,t.subject,t.status,t.priority,t.created_at,t.updated_at,
       c.display_name AS customer_name,c.phone AS customer_phone,b.branch_id,
       (SELECT count(*)::int FROM public.support_messages m WHERE m.ticket_id=t.id AND m.is_internal=false) AS message_count
       FROM public.support_tickets t JOIN public.customers c ON c.id=t.customer_id
       LEFT JOIN public.bookings b ON b.id=t.booking_id
-      ORDER BY CASE t.priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,t.updated_at LIMIT 200`);
-    const tickets=actor.global_permissions.has('customer.support')?r.rows:r.rows.filter(x=>!x.branch_id||actor.branch_ids.includes(x.branch_id));
+      WHERE $1::boolean OR b.branch_id IS NULL OR b.branch_id=ANY($2::uuid[])
+      ORDER BY CASE t.priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,t.updated_at LIMIT 200`,[actor.global_permissions.has('customer.support'),actor.branch_ids||[]]);
+    const tickets=r.rows;
     return json(res,200,{tickets});
   }
   const opsSupportTicket=routeMatch(path,/^\/api\/ops\/support\/([0-9a-f-]+)(?:\/(messages|status))?$/i);
   if(method==='GET'&&opsSupportTicket&& !opsSupportTicket[2]){
     requirePermission(actor,'customer.support');
-    const t=await pool.query(`SELECT t.*,c.display_name AS customer_name,c.email AS customer_email,c.phone AS customer_phone,b.branch_id FROM public.support_tickets t JOIN public.customers c ON c.id=t.customer_id LEFT JOIN public.bookings b ON b.id=t.booking_id WHERE t.id=$1`,[opsSupportTicket[1]]);
+    const t=await db.query(`SELECT t.*,c.display_name AS customer_name,c.email AS customer_email,c.phone AS customer_phone,b.branch_id FROM public.support_tickets t JOIN public.customers c ON c.id=t.customer_id LEFT JOIN public.bookings b ON b.id=t.booking_id WHERE t.id=$1`,[opsSupportTicket[1]]);
     if(!t.rowCount)throw new HttpError(404,'Support request not found.');
     if(t.rows[0].branch_id&&!actor.global_permissions.has('customer.support'))ensureBranchAccess(actor,t.rows[0].branch_id);
-    const messages=await pool.query(`SELECT id,author_type,body,is_internal,created_at FROM public.support_messages WHERE ticket_id=$1 ORDER BY created_at`,[opsSupportTicket[1]]);
+    const messages=await db.query(`SELECT id,author_type,body,is_internal,created_at FROM public.support_messages WHERE ticket_id=$1 ORDER BY created_at`,[opsSupportTicket[1]]);
     return json(res,200,{ticket:t.rows[0],messages:messages.rows});
   }
   if(method==='POST'&&opsSupportTicket&&opsSupportTicket[2]==='messages'){
@@ -632,12 +768,13 @@ async function handle(req, res) {
 
   if (method === 'GET' && path === '/api/customer/quotes') {
     requireActor(actor); if(actor.account_type!=='customer') throw new HttpError(403,'Customer account required.');
-    const r=await pool.query(`SELECT q.id,q.quote_number,q.status,q.currency,q.subtotal,q.fees,q.tax,q.total,q.valid_until,q.current_revision,q.requested_fulfilment_mode,q.service_id,q.branch_id,q.address_id,q.request_scope,s.name AS service_name,s.service_family
+    const r=await db.query(`SELECT q.id,q.quote_number,q.status,q.currency,q.subtotal,q.fees,q.tax,q.total,q.valid_until,q.current_revision,q.requested_fulfilment_mode,q.service_id,q.branch_id,q.address_id,q.request_scope,s.name AS service_name,s.service_family
       FROM public.quotes q JOIN public.services s ON s.id=q.service_id WHERE q.customer_id=$1 ORDER BY q.created_at DESC LIMIT 100`,[actor.customer_id]);
     return json(res,200,{quotes:r.rows});
   }
   if (method === 'POST' && path === '/api/customer/quotes') {
     requireActor(actor); if(actor.account_type!=='customer') throw new HttpError(403,'Customer account required.');
+    if(body.scope!==undefined&&(typeof body.scope!=='object'||Array.isArray(body.scope)||Buffer.byteLength(JSON.stringify(body.scope),'utf8')>16000))throw new HttpError(400,'Quote scope must be an object no larger than 16 KB.');
     const serviceId=requiredString(body.service_id,'Service',64);
     const quote=await transaction(async client=>{
       const service=await client.query(`SELECT service_id,quote_request_enabled,fulfilment_modes FROM public.public_service_catalogue WHERE service_id=$1 AND quote_request_enabled=true`,[serviceId]);
@@ -678,7 +815,7 @@ async function handle(req, res) {
   const customerQuoteDetail=routeMatch(path,/^\/api\/customer\/quotes\/([0-9a-f-]+)$/i);
   if(method==='GET'&&customerQuoteDetail){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const q=await pool.query(`SELECT q.id,q.quote_number,q.status,q.currency,q.subtotal,q.fees,q.tax,q.total,q.valid_until,q.current_revision,
+    const q=await db.query(`SELECT q.id,q.quote_number,q.status,q.currency,q.subtotal,q.fees,q.tax,q.total,q.valid_until,q.current_revision,
       q.requested_fulfilment_mode,q.request_scope,q.created_at,q.updated_at,s.name AS service_name,s.description AS service_description,
       a.label AS address_label,a.address AS service_address,b.name AS branch_name
       FROM public.quotes q JOIN public.services s ON s.id=q.service_id
@@ -686,8 +823,8 @@ async function handle(req, res) {
       LEFT JOIN public.branches b ON b.id=q.branch_id WHERE q.id=$1 AND q.customer_id=$2`,[customerQuoteDetail[1],actor.customer_id]);
     if(!q.rowCount)throw new HttpError(404,'Quotation not found.');
     const [revisions,decisions]=await Promise.all([
-      pool.query(`SELECT revision,scope_snapshot,pricing_snapshot,subtotal,fees,tax,total,change_reason,created_at FROM public.quote_revisions WHERE quote_id=$1 ORDER BY revision DESC`,[customerQuoteDetail[1]]),
-      pool.query(`SELECT revision,decision,decision_channel,notes,decided_at FROM public.quote_approvals WHERE quote_id=$1 ORDER BY decided_at DESC`,[customerQuoteDetail[1]])
+      db.query(`SELECT revision,scope_snapshot,pricing_snapshot,subtotal,fees,tax,total,change_reason,created_at FROM public.quote_revisions WHERE quote_id=$1 ORDER BY revision DESC`,[customerQuoteDetail[1]]),
+      db.query(`SELECT revision,decision,decision_channel,notes,decided_at FROM public.quote_approvals WHERE quote_id=$1 ORDER BY decided_at DESC`,[customerQuoteDetail[1]])
     ]);
     return json(res,200,{quote:q.rows[0],revisions:revisions.rows,decisions:decisions.rows});
   }
@@ -741,7 +878,7 @@ async function handle(req, res) {
   if(method==='POST'&&path==='/api/customer/pricing/preview'){
     requireActor(actor); if(actor.account_type!=='customer') throw new HttpError(403,'Customer account required.');
     const serviceId=requiredString(body.service_id,'Service',64),basis=requiredString(body.pricing_basis,'Pricing basis',40);
-    const service=await pool.query(`SELECT service_id,service_family,customer_segment FROM public.public_service_catalogue WHERE service_id=$1 AND bookable`,[serviceId]);
+    const service=await db.query(`SELECT service_id,service_family,customer_segment FROM public.public_service_catalogue WHERE service_id=$1 AND bookable`,[serviceId]);
     if(!service.rowCount) throw new HttpError(409,'This service is not currently bookable.');
     const segment=body.customer_segment;
     if(service.rows[0].service_family==='cleaning'&&service.rows[0].customer_segment==='both'&&!['residential','commercial'].includes(segment))throw new HttpError(400,'Choose residential or commercial cleaning before calculating a price.');
@@ -757,7 +894,7 @@ async function handle(req, res) {
   if (method === 'GET' && path === '/api/customer/bookings') {
     requireActor(actor);
     if (actor.account_type === 'customer') {
-      const r = await pool.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,b.created_at,
+      const r = await db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,b.created_at,
         s.name AS service_name,s.service_family,br.name AS branch_name,a.label AS address_label,o.order_number,o.status AS order_status
         FROM public.bookings b JOIN public.services s ON s.id=b.service_id LEFT JOIN public.branches br ON br.id=b.branch_id
         LEFT JOIN public.customer_addresses a ON a.id=b.address_id AND a.customer_id=b.customer_id
@@ -766,13 +903,13 @@ async function handle(req, res) {
       return json(res,200,{bookings:r.rows});
     }
     if(actor.global_permissions.has('booking.read.all')) {
-      const r = await pool.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,s.name AS service_name,s.service_family
+      const r = await db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,s.name AS service_name,s.service_family
         FROM public.bookings b JOIN public.services s ON s.id=b.service_id ORDER BY b.created_at DESC LIMIT 200`);
       return json(res,200,{bookings:r.rows});
     }
     if(!actor.permissions.has('booking.read.branch')&&!actor.permissions.has('booking.read.all')) throw new HttpError(403,'You do not have permission to view bookings.');
     if(!actor.branch_ids.length) throw new HttpError(403,'Your staff account has no assigned branch scope.');
-    const r = await pool.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,s.name AS service_name,s.service_family
+    const r = await db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,s.name AS service_name,s.service_family
       FROM public.bookings b JOIN public.services s ON s.id=b.service_id WHERE b.branch_id=ANY($1::uuid[]) ORDER BY b.created_at DESC LIMIT 200`,[actor.branch_ids]);
     return json(res,200,{bookings:r.rows});
   }
@@ -817,6 +954,7 @@ async function handle(req, res) {
 
   if (method === 'POST' && path === '/api/customer/bookings') {
     requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403,'Customer account required.');
+    if(body.scope!==undefined&&(typeof body.scope!=='object'||body.scope===null||Array.isArray(body.scope)||Buffer.byteLength(JSON.stringify(body.scope),'utf8')>16000))throw new HttpError(400,'Booking scope must be an object no larger than 16 KB.');
     const serviceId = requiredString(body.service_id,'Service',64);
     const mode = requiredString(body.fulfilment_mode,'Fulfilment mode',40);
     if (!['collection_delivery','branch_dropoff','onsite'].includes(mode)) throw new HttpError(400,'Unsupported fulfilment mode.');
@@ -885,13 +1023,14 @@ async function handle(req, res) {
     requirePermission(actor,'booking.manage');
     const scoped=!actor.global_permissions.has('booking.read.all');
     if(scoped&&!actor.branch_ids.length) throw new HttpError(403,'Your staff account has no assigned branch scope.');
-    const r=await pool.query(`SELECT q.id,q.quote_number,q.status,q.current_revision,q.subtotal,q.fees,q.tax,q.total,q.currency,q.requested_fulfilment_mode,q.branch_id,
+    const r=await db.query(`SELECT q.id,q.quote_number,q.status,q.current_revision,q.subtotal,q.fees,q.tax,q.total,q.currency,q.requested_fulfilment_mode,q.branch_id,
       c.display_name AS customer_name,c.email AS customer_email,s.name AS service_name,s.service_family
       FROM public.quotes q JOIN public.customers c ON c.id=q.customer_id JOIN public.services s ON s.id=q.service_id
       ${scoped?'WHERE q.branch_id=ANY($1::uuid[])':''} ORDER BY q.created_at DESC LIMIT 200`,scoped?[actor.branch_ids]:[]);
     return json(res,200,{quotes:r.rows});
   }
   if(method==='GET'&&path==='/api/admin/bookings'){
+    requireStaff(actor);
     let scope='';
     let values=[];
     if(!actor.global_permissions.has('booking.read.all')){
@@ -899,7 +1038,7 @@ async function handle(req, res) {
       if(!actor.branch_ids.length) throw new HttpError(403,'Your staff account has no assigned branch scope.');
       scope='WHERE b.branch_id=ANY($1::uuid[])'; values=[actor.branch_ids];
     }
-    const r=await pool.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.customer_id,b.service_id,b.branch_id,b.address_id,b.capacity_slot_id,b.estimated_total,b.currency,b.created_at,b.customer_notes,b.scope_snapshot,s.name AS service_name,s.service_family,c.display_name AS customer_name,c.phone,br.name AS branch_name,q.status AS quote_status,o.id AS service_order_id,o.order_number,o.status AS order_status,
+    const r=await db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.customer_id,b.service_id,b.branch_id,b.address_id,b.capacity_slot_id,b.estimated_total,b.currency,b.created_at,b.customer_notes,b.scope_snapshot,s.name AS service_name,s.service_family,c.display_name AS customer_name,c.phone,br.name AS branch_name,q.status AS quote_status,o.id AS service_order_id,o.order_number,o.status AS order_status,
       (SELECT count(*)::int FROM public.invoices i WHERE i.service_order_id=o.id) AS invoice_count,
       (SELECT COALESCE(sum(p.amount),0)::numeric(14,2) FROM public.payments p WHERE p.service_order_id=o.id AND p.status='succeeded') AS paid_total
       FROM public.bookings b JOIN public.services s ON s.id=b.service_id JOIN public.customers c ON c.id=b.customer_id
@@ -916,6 +1055,7 @@ async function handle(req, res) {
       const bq=await client.query(`SELECT b.*,s.service_family,s.customer_segment,s.name AS service_name,q.status AS quote_status FROM public.bookings b JOIN public.services s ON s.id=b.service_id LEFT JOIN public.quotes q ON q.id=b.quote_id WHERE b.id=$1 FOR UPDATE OF b`,[confirmBooking[1]]);
       if(!bq.rowCount) throw new HttpError(404,'Booking not found.');
       const b=bq.rows[0];
+      if(b.branch_id) ensureBranchAccess(actor,b.branch_id);
       if(!['requested','assessment','awaiting_approval','quote_issued'].includes(b.status)) throw new HttpError(409,'Booking is not in a confirmable state.');
       if(b.estimated_total===null) throw new HttpError(409,'An approved price or customer-approved quote is required before confirmation.');
       if(b.quote_id&&b.quote_status!=='approved') throw new HttpError(409,'The linked quotation has not been approved by the customer.');
@@ -947,7 +1087,7 @@ async function handle(req, res) {
         await client.query(`INSERT INTO public.fulfilment_legs(service_order_id,leg_type,address_snapshot,branch_id) VALUES($1,$2,$3::jsonb,$4)`,
           [order.rows[0].id,legType,JSON.stringify(b.address_id?{address_id:b.address_id}:{}),b.branch_id||slot.rows[0].branch_id]);
       }
-      await audit(client,actor,'booking.confirmed','booking',b.id,b,{order_id:order.rows[0].id,order_number:orderNumber});
+      await audit(client,actor,'booking.confirmed','booking',b.id,b,{order_id:order.rows[0].id,order_number:orderNumber},'',{branchId:b.branch_id||slot.rows[0].branch_id});
       await client.query(`INSERT INTO public.service_order_events(service_order_id,from_status,to_status,actor_type,actor_reference,reason,event_data) VALUES($1,NULL,'accepted','staff',$2,'Booking confirmed and service order created',$3::jsonb)`,[order.rows[0].id,actor.id,JSON.stringify({booking_id:b.id})]);
       await enqueueNotification(client,{customerId:b.customer_id,template:'booking_confirmed',eventType:'booking.confirmed',eventId:b.id,payload:{booking_id:b.id,booking_number:b.booking_number,order_id:order.rows[0].id,order_number:orderNumber},key:`booking:${b.id}:confirmed`});
       return {booking_id:b.id,order_number:orderNumber,service_order:order.rows[0],job:typed};
@@ -957,7 +1097,7 @@ async function handle(req, res) {
 
   if (method === 'GET' && path === '/api/admin/services') {
     requirePermission(actor,'service.rollout.read');
-    const r = await pool.query(`SELECT s.id,s.code,s.name,s.description,s.service_family,s.customer_segment,s.fulfilment_modes,s.pricing_basis,s.implementation_status,s.readiness_status,
+    const r = await db.query(`SELECT s.id,s.code,s.name,s.description,s.service_family,s.customer_segment,s.fulfilment_modes,s.pricing_basis,s.implementation_status,s.readiness_status,
       s.public_visible,s.quote_request_enabled,s.bookable,s.paused,s.version,c.name AS category_name,
       COALESCE(json_agg(json_build_object('id',rc.id,'code',rc.check_code,'label',rc.label,'required',rc.is_required,'status',rc.status,'notes',rc.notes,'evidence_reference',rc.evidence_reference)) FILTER (WHERE rc.id IS NOT NULL),'[]'::json) AS readiness_checks
       FROM public.services s JOIN public.service_categories c ON c.id=s.category_id
@@ -1004,7 +1144,7 @@ async function handle(req, res) {
 
   if (method === 'GET' && path === '/api/admin/branches') {
     requireGlobalPermission(actor,'branch.manage');
-    const r=await pool.query(`SELECT id,code,name,address,timezone,is_active FROM public.branches ORDER BY name`);
+    const r=await db.query(`SELECT id,code,name,address,timezone,is_active FROM public.branches ORDER BY name`);
     return json(res,200,{branches:r.rows});
   }
   if (method === 'POST' && path === '/api/admin/branches') {
@@ -1035,7 +1175,7 @@ async function handle(req, res) {
   const branchServiceRoute = routeMatch(path,/^\/api\/admin\/branches\/([0-9a-f-]+)\/services$/i);
   if (method === 'GET' && branchServiceRoute) {
     requireGlobalPermission(actor,'branch.manage');
-    const r=await pool.query(`SELECT s.id AS service_id,s.code,s.name,a.fulfilment_mode,a.is_enabled,a.capacity_per_slot
+    const r=await db.query(`SELECT s.id AS service_id,s.code,s.name,a.fulfilment_mode,a.is_enabled,a.capacity_per_slot
       FROM public.services s LEFT JOIN public.branch_service_availability a ON a.service_id=s.id AND a.branch_id=$1
       ORDER BY s.service_family,s.name,a.fulfilment_mode`,[branchServiceRoute[1]]);
     return json(res,200,{availability:r.rows});
@@ -1094,8 +1234,8 @@ async function handle(req, res) {
   if (method === 'GET' && path === '/api/admin/pricing') {
     requireGlobalPermission(actor,'pricing.manage');
     const [books,rules]=await Promise.all([
-      pool.query(`SELECT id,code,name,currency,branch_id,customer_segment,effective_from,effective_until,status FROM public.price_books ORDER BY created_at DESC`),
-      pool.query(`SELECT r.id,r.price_book_id,r.service_id,r.pricing_basis,r.unit_label,r.unit_rate,r.minimum_quantity,r.minimum_charge,r.is_active,s.code AS service_code,s.name AS service_name,b.code AS book_code,b.status AS book_status FROM public.price_rules r JOIN public.services s ON s.id=r.service_id JOIN public.price_books b ON b.id=r.price_book_id ORDER BY s.name,r.created_at DESC`)
+      db.query(`SELECT id,code,name,currency,branch_id,customer_segment,effective_from,effective_until,status FROM public.price_books ORDER BY created_at DESC`),
+      db.query(`SELECT r.id,r.price_book_id,r.service_id,r.pricing_basis,r.unit_label,r.unit_rate,r.minimum_quantity,r.minimum_charge,r.is_active,s.code AS service_code,s.name AS service_name,b.code AS book_code,b.status AS book_status FROM public.price_rules r JOIN public.services s ON s.id=r.service_id JOIN public.price_books b ON b.id=r.price_book_id ORDER BY s.name,r.created_at DESC`)
     ]);
     return json(res,200,{price_books:books.rows,price_rules:rules.rows});
   }
@@ -1151,7 +1291,7 @@ async function handle(req, res) {
     requirePermission(actor,'booking.manage');
     const scoped=!actor.global_permissions.has('booking.read.all');
     if(scoped&&!actor.branch_ids.length) throw new HttpError(403,'Your staff account has no assigned branch scope.');
-    const r=await pool.query(`SELECT cs.id,cs.service_id,s.name AS service_name,cs.branch_id,b.name AS branch_name,cs.fulfilment_mode,cs.starts_at,cs.ends_at,cs.capacity,cs.reserved,cs.status
+    const r=await db.query(`SELECT cs.id,cs.service_id,s.name AS service_name,cs.branch_id,b.name AS branch_name,cs.fulfilment_mode,cs.starts_at,cs.ends_at,cs.capacity,cs.reserved,cs.status
       FROM public.service_capacity_slots cs JOIN public.services s ON s.id=cs.service_id LEFT JOIN public.branches b ON b.id=cs.branch_id
       ${scoped?'WHERE cs.branch_id=ANY($1::uuid[])':''} ORDER BY cs.starts_at DESC LIMIT 300`,scoped?[actor.branch_ids]:[]);
     return json(res,200,{slots:r.rows});
@@ -1181,7 +1321,7 @@ async function handle(req, res) {
 
   if(method==='GET'&&path==='/api/admin/zones'){
     requireGlobalPermission(actor,'zone.manage');
-    const r=await pool.query(`SELECT id,code,name,description,coverage,is_active FROM public.service_zones ORDER BY name`);
+    const r=await db.query(`SELECT id,code,name,description,coverage,is_active FROM public.service_zones ORDER BY name`);
     return json(res,200,{zones:r.rows});
   }
   if(method==='POST'&&path==='/api/admin/zones'){
@@ -1210,7 +1350,7 @@ async function handle(req, res) {
   const zoneServiceRoute=routeMatch(path,/^\/api\/admin\/zones\/([0-9a-f-]+)\/services$/i);
   if(method==='GET'&&zoneServiceRoute){
     requireGlobalPermission(actor,'zone.manage');
-    const r=await pool.query(`SELECT s.id AS service_id,s.code,s.name,a.fulfilment_mode,a.is_enabled
+    const r=await db.query(`SELECT s.id AS service_id,s.code,s.name,a.fulfilment_mode,a.is_enabled
       FROM public.services s LEFT JOIN public.service_zone_availability a ON a.service_id=s.id AND a.zone_id=$1
       ORDER BY s.service_family,s.name,a.fulfilment_mode`,[zoneServiceRoute[1]]);
     return json(res,200,{availability:r.rows});
@@ -1233,7 +1373,7 @@ async function handle(req, res) {
   if (method === 'GET' && path === '/api/admin/overview') {
     requirePermission(actor,'reports.read');
     if(!actor.global_permissions.has('reports.read')) throw new HttpError(403,'Global reporting permission is required for this overview.');
-    const r=await pool.query(`SELECT
+    const r=await db.query(`SELECT
       (SELECT count(*) FROM public.services)::int AS service_count,
       (SELECT count(*) FROM public.services WHERE public_visible AND NOT paused)::int AS public_services,
       (SELECT count(*) FROM public.bookings WHERE status NOT IN ('closed','cancelled','declined'))::int AS open_bookings,
@@ -1265,7 +1405,7 @@ async function handle(req, res) {
     const laundryAssignmentScope=laundryRef?`WHERE ${assignmentCondition(laundryRef)}`:'';
     const cleaningAssignmentScope=cleaningRef?`WHERE ${assignmentCondition(cleaningRef)}`:'';
     const supportScope=scoped?'WHERE COALESCE(sb.branch_id,ob.branch_id)=ANY($1::uuid[])':'';
-    const r=await pool.query(`
+    const r=await db.query(`
       WITH scoped_bookings AS (
         SELECT b.* FROM public.bookings b ${bookingScope}
       ), scoped_orders AS (
@@ -1323,8 +1463,8 @@ async function handle(req, res) {
     const branchClause=branchScoped?'AND b.branch_id=ANY($2::uuid[])':'';
     if(branchScoped)values.push(actor.branch_ids);
     const [assignments,fulfilment]=await Promise.all([
-      pool.query(`SELECT a.id,a.assignment_type,a.status,a.assigned_at,o.id AS service_order_id,o.order_number,o.status AS order_status,COALESCE(lj.status,cj.status) AS job_status,(o.status IN ('ready','completed') OR COALESCE(lj.status,cj.status) IN ('released','completed','closed')) AS work_complete,b.booking_number,b.branch_id,br.name AS branch_name,s.name AS service_name,s.service_family,c.display_name AS customer_name FROM public.service_assignments a JOIN public.service_orders o ON o.id=a.service_order_id LEFT JOIN public.laundry_jobs lj ON lj.service_order_id=o.id LEFT JOIN public.cleaning_jobs cj ON cj.service_order_id=o.id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id JOIN public.customers c ON c.id=b.customer_id LEFT JOIN public.branches br ON br.id=b.branch_id WHERE (a.staff_id=$1 OR a.team_id IN (SELECT tm.team_id FROM public.team_members tm WHERE tm.staff_id=$1 AND tm.active_from<=current_date AND (tm.active_until IS NULL OR tm.active_until>=current_date))) ${branchClause} ORDER BY a.assigned_at DESC LIMIT 100`,values),
-      pool.query(`SELECT f.id,f.leg_type,f.status,f.scheduled_start,f.scheduled_end,f.address_snapshot,f.exception_code,f.exception_notes,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,b.branch_id,c.display_name AS customer_name,s.name AS service_name FROM public.fulfilment_legs f JOIN public.service_orders o ON o.id=f.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.customers c ON c.id=b.customer_id JOIN public.services s ON s.id=b.service_id WHERE f.assigned_staff_id=$1 ${branchClause} ORDER BY f.scheduled_start NULLS LAST LIMIT 100`,values)
+      db.query(`SELECT a.id,a.assignment_type,a.status,a.assigned_at,o.id AS service_order_id,o.order_number,o.status AS order_status,COALESCE(lj.status,cj.status) AS job_status,(o.status IN ('ready','completed') OR COALESCE(lj.status,cj.status) IN ('released','completed','closed')) AS work_complete,b.booking_number,b.branch_id,br.name AS branch_name,s.name AS service_name,s.service_family,c.display_name AS customer_name FROM public.service_assignments a JOIN public.service_orders o ON o.id=a.service_order_id LEFT JOIN public.laundry_jobs lj ON lj.service_order_id=o.id LEFT JOIN public.cleaning_jobs cj ON cj.service_order_id=o.id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id JOIN public.customers c ON c.id=b.customer_id LEFT JOIN public.branches br ON br.id=b.branch_id WHERE (a.staff_id=$1 OR a.team_id IN (SELECT tm.team_id FROM public.team_members tm WHERE tm.staff_id=$1 AND tm.active_from<=current_date AND (tm.active_until IS NULL OR tm.active_until>=current_date))) ${branchClause} ORDER BY a.assigned_at DESC LIMIT 100`,values),
+      db.query(`SELECT f.id,f.leg_type,f.status,f.scheduled_start,f.scheduled_end,f.address_snapshot,f.exception_code,f.exception_notes,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,b.branch_id,c.display_name AS customer_name,s.name AS service_name FROM public.fulfilment_legs f JOIN public.service_orders o ON o.id=f.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.customers c ON c.id=b.customer_id JOIN public.services s ON s.id=b.service_id WHERE f.assigned_staff_id=$1 ${branchClause} ORDER BY f.scheduled_start NULLS LAST LIMIT 100`,values)
     ]);
     return json(res,200,{assignments:assignments.rows,fulfilment:fulfilment.rows});
   }
@@ -1337,9 +1477,9 @@ async function handle(req, res) {
     const filter=scoped?'WHERE sp.branch_id=ANY($1::uuid[])':'';
     const assignmentFilter=scoped?'WHERE b.branch_id=ANY($1::uuid[])':'';
     const [staff,teams,assignments]=await Promise.all([
-      pool.query(`SELECT sp.id,sp.display_name,sp.email,sp.phone,sp.status,sp.skills,sp.branch_id,br.name AS branch_name FROM public.staff_profiles sp LEFT JOIN public.branches br ON br.id=sp.branch_id ${filter} ORDER BY sp.display_name LIMIT 250`,values),
-      pool.query(`SELECT t.id,t.code,t.name,t.team_type,t.branch_id,t.is_active,br.name AS branch_name,count(tm.staff_id) FILTER (WHERE tm.active_from<=current_date AND (tm.active_until IS NULL OR tm.active_until>=current_date))::int AS active_members FROM public.teams t LEFT JOIN public.branches br ON br.id=t.branch_id LEFT JOIN public.team_members tm ON tm.team_id=t.id ${scoped?'WHERE t.branch_id=ANY($1::uuid[])':''} GROUP BY t.id,br.name ORDER BY t.name LIMIT 150`,values),
-      pool.query(`SELECT a.id,a.assignment_type,a.status,a.assigned_at,a.staff_id,a.team_id,o.id AS service_order_id,o.order_number,o.status AS order_status,COALESCE(lj.status,cj.status) AS job_status,(o.status IN ('ready','completed') OR COALESCE(lj.status,cj.status) IN ('released','completed','closed')) AS work_complete,b.booking_number,b.branch_id,sp.display_name AS staff_name,t.name AS team_name,s.name AS service_name FROM public.service_assignments a JOIN public.service_orders o ON o.id=a.service_order_id LEFT JOIN public.laundry_jobs lj ON lj.service_order_id=o.id LEFT JOIN public.cleaning_jobs cj ON cj.service_order_id=o.id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id LEFT JOIN public.staff_profiles sp ON sp.id=a.staff_id LEFT JOIN public.teams t ON t.id=a.team_id ${assignmentFilter} ORDER BY a.assigned_at DESC LIMIT 250`,values)
+      db.query(`SELECT sp.id,sp.display_name,sp.email,sp.phone,sp.status,sp.skills,sp.branch_id,br.name AS branch_name FROM public.staff_profiles sp LEFT JOIN public.branches br ON br.id=sp.branch_id ${filter} ORDER BY sp.display_name LIMIT 250`,values),
+      db.query(`SELECT t.id,t.code,t.name,t.team_type,t.branch_id,t.is_active,br.name AS branch_name,count(tm.staff_id) FILTER (WHERE tm.active_from<=current_date AND (tm.active_until IS NULL OR tm.active_until>=current_date))::int AS active_members FROM public.teams t LEFT JOIN public.branches br ON br.id=t.branch_id LEFT JOIN public.team_members tm ON tm.team_id=t.id ${scoped?'WHERE t.branch_id=ANY($1::uuid[])':''} GROUP BY t.id,br.name ORDER BY t.name LIMIT 150`,values),
+      db.query(`SELECT a.id,a.assignment_type,a.status,a.assigned_at,a.staff_id,a.team_id,o.id AS service_order_id,o.order_number,o.status AS order_status,COALESCE(lj.status,cj.status) AS job_status,(o.status IN ('ready','completed') OR COALESCE(lj.status,cj.status) IN ('released','completed','closed')) AS work_complete,b.booking_number,b.branch_id,sp.display_name AS staff_name,t.name AS team_name,s.name AS service_name FROM public.service_assignments a JOIN public.service_orders o ON o.id=a.service_order_id LEFT JOIN public.laundry_jobs lj ON lj.service_order_id=o.id LEFT JOIN public.cleaning_jobs cj ON cj.service_order_id=o.id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id LEFT JOIN public.staff_profiles sp ON sp.id=a.staff_id LEFT JOIN public.teams t ON t.id=a.team_id ${assignmentFilter} ORDER BY a.assigned_at DESC LIMIT 250`,values)
     ]);
     return json(res,200,{staff:staff.rows,teams:teams.rows,assignments:assignments.rows});
   }
@@ -1373,15 +1513,15 @@ async function handle(req, res) {
     const branchClause=branchIds?'AND b.branch_id=ANY($3::uuid[])':'';
     if(branchIds)args.push(branchIds);
     const [bookingDaily,bookingStatus,serviceMix,branchMix,quoteFunnel,processing,dispatch,staffProductivity,rework]=await Promise.all([
-      pool.query(`SELECT (b.created_at AT TIME ZONE 'Africa/Nairobi')::date::text AS day,count(*)::int AS bookings FROM public.bookings b WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY 1 ORDER BY 1`,args),
-      pool.query(`SELECT b.status,count(*)::int AS count FROM public.bookings b WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY b.status ORDER BY count DESC`,args),
-      pool.query(`SELECT s.service_family,s.name AS service_name,count(*)::int AS bookings FROM public.bookings b JOIN public.services s ON s.id=b.service_id WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY s.service_family,s.name ORDER BY bookings DESC`,args),
-      pool.query(`SELECT br.id AS branch_id,br.name AS branch_name,count(*)::int AS bookings FROM public.bookings b JOIN public.branches br ON br.id=b.branch_id WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY br.id,br.name ORDER BY bookings DESC`,args),
-      pool.query(`SELECT q.status,count(*)::int AS quotes,count(*) FILTER (WHERE EXISTS(SELECT 1 FROM public.bookings bq WHERE bq.quote_id=q.id))::int AS converted FROM public.quotes q WHERE q.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND q.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchIds?'AND q.branch_id=ANY($3::uuid[])':''} GROUP BY q.status ORDER BY quotes DESC`,args),
-      pool.query(`SELECT o.service_family,o.status,count(*)::int AS jobs FROM public.service_orders o JOIN public.bookings b ON b.id=o.booking_id WHERE o.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND o.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY o.service_family,o.status ORDER BY o.service_family,o.status`,args),
-      pool.query(`SELECT f.leg_type,f.status,count(*)::int AS legs FROM public.fulfilment_legs f JOIN public.service_orders o ON o.id=f.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE f.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND f.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY f.leg_type,f.status ORDER BY f.leg_type,f.status`,args),
-      pool.query(`SELECT COALESCE(sp.display_name,t.name,'Unassigned') AS resource_name,a.assignment_type,a.status,count(*)::int AS assignments FROM public.service_assignments a JOIN public.service_orders o ON o.id=a.service_order_id JOIN public.bookings b ON b.id=o.booking_id LEFT JOIN public.staff_profiles sp ON sp.id=a.staff_id LEFT JOIN public.teams t ON t.id=a.team_id WHERE a.assigned_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND a.assigned_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY COALESCE(sp.display_name,t.name,'Unassigned'),a.assignment_type,a.status ORDER BY assignments DESC`,args),
-      pool.query(`SELECT o.service_family,r.status,count(*)::int AS tasks FROM public.rework_tasks r JOIN public.service_orders o ON o.id=r.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE r.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND r.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY o.service_family,r.status ORDER BY o.service_family,r.status`,args)
+      db.query(`SELECT (b.created_at AT TIME ZONE 'Africa/Nairobi')::date::text AS day,count(*)::int AS bookings FROM public.bookings b WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY 1 ORDER BY 1`,args),
+      db.query(`SELECT b.status,count(*)::int AS count FROM public.bookings b WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY b.status ORDER BY count DESC`,args),
+      db.query(`SELECT s.service_family,s.name AS service_name,count(*)::int AS bookings FROM public.bookings b JOIN public.services s ON s.id=b.service_id WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY s.service_family,s.name ORDER BY bookings DESC`,args),
+      db.query(`SELECT br.id AS branch_id,br.name AS branch_name,count(*)::int AS bookings FROM public.bookings b JOIN public.branches br ON br.id=b.branch_id WHERE b.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND b.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY br.id,br.name ORDER BY bookings DESC`,args),
+      db.query(`SELECT q.status,count(*)::int AS quotes,count(*) FILTER (WHERE EXISTS(SELECT 1 FROM public.bookings bq WHERE bq.quote_id=q.id))::int AS converted FROM public.quotes q WHERE q.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND q.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchIds?'AND q.branch_id=ANY($3::uuid[])':''} GROUP BY q.status ORDER BY quotes DESC`,args),
+      db.query(`SELECT o.service_family,o.status,count(*)::int AS jobs FROM public.service_orders o JOIN public.bookings b ON b.id=o.booking_id WHERE o.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND o.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY o.service_family,o.status ORDER BY o.service_family,o.status`,args),
+      db.query(`SELECT f.leg_type,f.status,count(*)::int AS legs FROM public.fulfilment_legs f JOIN public.service_orders o ON o.id=f.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE f.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND f.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY f.leg_type,f.status ORDER BY f.leg_type,f.status`,args),
+      db.query(`SELECT COALESCE(sp.display_name,t.name,'Unassigned') AS resource_name,a.assignment_type,a.status,count(*)::int AS assignments FROM public.service_assignments a JOIN public.service_orders o ON o.id=a.service_order_id JOIN public.bookings b ON b.id=o.booking_id LEFT JOIN public.staff_profiles sp ON sp.id=a.staff_id LEFT JOIN public.teams t ON t.id=a.team_id WHERE a.assigned_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND a.assigned_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY COALESCE(sp.display_name,t.name,'Unassigned'),a.assignment_type,a.status ORDER BY assignments DESC`,args),
+      db.query(`SELECT o.service_family,r.status,count(*)::int AS tasks FROM public.rework_tasks r JOIN public.service_orders o ON o.id=r.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE r.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND r.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${branchClause} GROUP BY o.service_family,r.status ORDER BY o.service_family,r.status`,args)
     ]);
     let finance=null;
     if(actor.permissions.has('finance.read')){
@@ -1391,12 +1531,12 @@ async function handle(req, res) {
         if(requestedBranch&&!financeGlobal&&!actor.branch_ids.includes(requestedBranch))throw new HttpError(403,'Requested branch is outside your finance scope.');
         const financeClause=financeBranches?'AND b.branch_id=ANY($3::uuid[])':'';if(financeBranches)financeArgs.push(financeBranches);
         const [collections,collectionsDaily,collectionsByService,collectionsByBranch,receivables,refunds]=await Promise.all([
-          pool.query(`SELECT p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY p.currency ORDER BY p.currency`,financeArgs),
-          pool.query(`SELECT (p.received_at AT TIME ZONE 'Africa/Nairobi')::date::text AS day,p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY 1,p.currency ORDER BY 1,p.currency`,financeArgs),
-          pool.query(`SELECT s.name AS service_name,p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY s.name,p.currency ORDER BY collected DESC`,financeArgs),
-          pool.query(`SELECT br.name AS branch_name,p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id LEFT JOIN public.branches br ON br.id=b.branch_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY br.name,p.currency ORDER BY collected DESC`,financeArgs),
-          pool.query(`SELECT i.currency,sum(i.total)::numeric(14,2) AS invoiced,sum(GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0))::numeric(14,2) AS outstanding,count(*)::int AS invoices FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE i.status<>'void' AND i.issued_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND i.issued_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY i.currency ORDER BY i.currency`,financeArgs),
-          pool.query(`SELECT r.status,count(*)::int AS count,sum(r.amount)::numeric(14,2) AS amount,p.currency FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE r.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND r.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY r.status,p.currency ORDER BY p.currency,r.status`,financeArgs)
+          db.query(`SELECT p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY p.currency ORDER BY p.currency`,financeArgs),
+          db.query(`SELECT (p.received_at AT TIME ZONE 'Africa/Nairobi')::date::text AS day,p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY 1,p.currency ORDER BY 1,p.currency`,financeArgs),
+          db.query(`SELECT s.name AS service_name,p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY s.name,p.currency ORDER BY collected DESC`,financeArgs),
+          db.query(`SELECT br.name AS branch_name,p.currency,sum(p.amount)::numeric(14,2) AS collected FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id LEFT JOIN public.branches br ON br.id=b.branch_id WHERE p.status='succeeded' AND p.received_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND p.received_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY br.name,p.currency ORDER BY collected DESC`,financeArgs),
+          db.query(`SELECT i.currency,sum(i.total)::numeric(14,2) AS invoiced,sum(GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0))::numeric(14,2) AS outstanding,count(*)::int AS invoices FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE i.status<>'void' AND i.issued_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND i.issued_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY i.currency ORDER BY i.currency`,financeArgs),
+          db.query(`SELECT r.status,count(*)::int AS count,sum(r.amount)::numeric(14,2) AS amount,p.currency FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE r.created_at >= $1::date::timestamp AT TIME ZONE 'Africa/Nairobi' AND r.created_at < ($2::date+1)::timestamp AT TIME ZONE 'Africa/Nairobi' ${financeClause} GROUP BY r.status,p.currency ORDER BY p.currency,r.status`,financeArgs)
         ]);
         finance={collections:collections.rows,daily:collectionsDaily.rows,by_service:collectionsByService.rows,by_branch:collectionsByBranch.rows,receivables:receivables.rows,refunds:refunds.rows};
       }
@@ -1421,35 +1561,35 @@ async function handle(req, res) {
     const fulfilmentArgs=[...baseArgs],fulfilmentConditions=[];if(branchScoped)fulfilmentConditions.push('f.branch_id=ANY($1::uuid[])');if(driverOnly){fulfilmentArgs.push(actor.staff_id);fulfilmentConditions.push(`f.assigned_staff_id=$${fulfilmentArgs.length}`);}
     const fulfilmentScope=fulfilmentConditions.length?`WHERE ${fulfilmentConditions.join(' AND ')}`:'';
     const [laundry,cleaning,fulfilment]=await Promise.all([
-      actor.permissions.has('laundry.manage')?pool.query(`SELECT j.id,j.status,j.measured_weight_kg,j.intake_notes,j.care_instructions,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,s.name AS service_name,s.code AS service_code,b.branch_id,COALESCE((SELECT json_agg(json_build_object('description',li.description,'quantity',li.quantity,'condition',li.condition_at_intake,'care_label',li.care_label,'stain_notes',li.stain_notes,'special_handling',li.special_handling) ORDER BY li.created_at) FROM public.laundry_items li WHERE li.laundry_job_id=j.id),'[]'::json) AS items,COALESCE((SELECT json_agg(json_build_object('result',qi.result,'notes',qi.notes,'inspected_at',qi.inspected_at,'inspection_type',qi.inspection_type) ORDER BY qi.inspected_at DESC) FROM public.quality_inspections qi WHERE qi.service_order_id=o.id),'[]'::json) AS quality_history FROM public.laundry_jobs j JOIN public.service_orders o ON o.id=j.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id ${laundryScope.clause} ORDER BY j.created_at LIMIT 100`,laundryScope.values):{rows:[]},
-      actor.permissions.has('cleaning.manage')?pool.query(`SELECT j.id,j.status,j.customer_segment,j.property_type,j.site_name,j.area_size,j.area_unit,j.room_count,j.scope_snapshot,j.access_requirements,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,s.name AS service_name,s.code AS service_code,b.branch_id,COALESCE((SELECT json_agg(json_build_object('id',co.id,'occurrence_number',co.occurrence_number,'scheduled_start',co.scheduled_start,'scheduled_end',co.scheduled_end,'status',co.status,'completion_notes',co.completion_notes) ORDER BY co.occurrence_number) FROM public.cleaning_occurrences co WHERE co.cleaning_job_id=j.id),'[]'::json) AS occurrences,COALESCE((SELECT json_agg(json_build_object('result',qi.result,'notes',qi.notes,'inspected_at',qi.inspected_at,'inspection_type',qi.inspection_type) ORDER BY qi.inspected_at DESC) FROM public.quality_inspections qi WHERE qi.service_order_id=o.id),'[]'::json) AS quality_history FROM public.cleaning_jobs j JOIN public.service_orders o ON o.id=j.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id ${cleaningScope.clause} ORDER BY j.created_at LIMIT 100`,cleaningScope.values):{rows:[]},
-      actor.permissions.has('fulfilment.manage')?pool.query(`SELECT f.id,f.leg_type,f.status,f.scheduled_start,f.scheduled_end,f.branch_id,f.assigned_staff_id,f.address_snapshot,f.exception_code,f.exception_notes,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,c.display_name AS customer_name,s.name AS service_name,sp.display_name AS assigned_staff_name FROM public.fulfilment_legs f JOIN public.service_orders o ON o.id=f.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.customers c ON c.id=b.customer_id JOIN public.services s ON s.id=b.service_id LEFT JOIN public.staff_profiles sp ON sp.id=f.assigned_staff_id ${fulfilmentScope} ORDER BY f.scheduled_start NULLS LAST,f.created_at LIMIT 100`,fulfilmentArgs):{rows:[]}
+      actor.permissions.has('laundry.manage')?db.query(`SELECT j.id,j.status,j.measured_weight_kg,j.intake_notes,j.care_instructions,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,s.name AS service_name,s.code AS service_code,b.branch_id,COALESCE((SELECT json_agg(json_build_object('description',li.description,'quantity',li.quantity,'condition',li.condition_at_intake,'care_label',li.care_label,'stain_notes',li.stain_notes,'special_handling',li.special_handling) ORDER BY li.created_at) FROM public.laundry_items li WHERE li.laundry_job_id=j.id),'[]'::json) AS items,COALESCE((SELECT json_agg(json_build_object('result',qi.result,'notes',qi.notes,'inspected_at',qi.inspected_at,'inspection_type',qi.inspection_type) ORDER BY qi.inspected_at DESC) FROM public.quality_inspections qi WHERE qi.service_order_id=o.id),'[]'::json) AS quality_history FROM public.laundry_jobs j JOIN public.service_orders o ON o.id=j.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id ${laundryScope.clause} ORDER BY j.created_at LIMIT 100`,laundryScope.values):{rows:[]},
+      actor.permissions.has('cleaning.manage')?db.query(`SELECT j.id,j.status,j.customer_segment,j.property_type,j.site_name,j.area_size,j.area_unit,j.room_count,j.scope_snapshot,j.access_requirements,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,s.name AS service_name,s.code AS service_code,b.branch_id,COALESCE((SELECT json_agg(json_build_object('id',co.id,'occurrence_number',co.occurrence_number,'scheduled_start',co.scheduled_start,'scheduled_end',co.scheduled_end,'status',co.status,'completion_notes',co.completion_notes) ORDER BY co.occurrence_number) FROM public.cleaning_occurrences co WHERE co.cleaning_job_id=j.id),'[]'::json) AS occurrences,COALESCE((SELECT json_agg(json_build_object('result',qi.result,'notes',qi.notes,'inspected_at',qi.inspected_at,'inspection_type',qi.inspection_type) ORDER BY qi.inspected_at DESC) FROM public.quality_inspections qi WHERE qi.service_order_id=o.id),'[]'::json) AS quality_history FROM public.cleaning_jobs j JOIN public.service_orders o ON o.id=j.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id ${cleaningScope.clause} ORDER BY j.created_at LIMIT 100`,cleaningScope.values):{rows:[]},
+      actor.permissions.has('fulfilment.manage')?db.query(`SELECT f.id,f.leg_type,f.status,f.scheduled_start,f.scheduled_end,f.branch_id,f.assigned_staff_id,f.address_snapshot,f.exception_code,f.exception_notes,o.id AS order_id,o.status AS order_status,o.order_number,b.booking_number,c.display_name AS customer_name,s.name AS service_name,sp.display_name AS assigned_staff_name FROM public.fulfilment_legs f JOIN public.service_orders o ON o.id=f.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.customers c ON c.id=b.customer_id JOIN public.services s ON s.id=b.service_id LEFT JOIN public.staff_profiles sp ON sp.id=f.assigned_staff_id ${fulfilmentScope} ORDER BY f.scheduled_start NULLS LAST,f.created_at LIMIT 100`,fulfilmentArgs):{rows:[]}
     ]);
     return json(res,200,{laundry:laundry.rows,cleaning:cleaning.rows,fulfilment:fulfilment.rows});
   }
   if(method==='GET'&&path==='/api/customer/notifications'){
     requireActor(actor); if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     const [r,unread]=await Promise.all([
-      pool.query(`SELECT id,template_code,payload,status,created_at,sent_at,read_at FROM public.notifications WHERE customer_id=$1 AND channel='in_app' ORDER BY created_at DESC LIMIT 100`,[actor.customer_id]),
-      pool.query(`SELECT count(*)::int AS count FROM public.notifications WHERE customer_id=$1 AND channel='in_app' AND read_at IS NULL`,[actor.customer_id])
+      db.query(`SELECT id,template_code,payload,status,created_at,sent_at,read_at FROM public.notifications WHERE customer_id=$1 AND channel='in_app' ORDER BY created_at DESC LIMIT 100`,[actor.customer_id]),
+      db.query(`SELECT count(*)::int AS count FROM public.notifications WHERE customer_id=$1 AND channel='in_app' AND read_at IS NULL`,[actor.customer_id])
     ]);
     return json(res,200,{notifications:r.rows.map(n=>({...n,payload:customerNotificationPayload(n.payload)})),unread_count:unread.rows[0].count});
   }
   const customerNotificationRead=routeMatch(path,/^\/api\/customer\/notifications\/([0-9a-f-]+)\/read$/i);
   if(method==='POST'&&customerNotificationRead){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const r=await pool.query(`UPDATE public.notifications SET read_at=COALESCE(read_at,now()),updated_at=now() WHERE id=$1 AND customer_id=$2 AND channel='in_app' RETURNING id,read_at`,[customerNotificationRead[1],actor.customer_id]);
+    const r=await db.query(`UPDATE public.notifications SET read_at=COALESCE(read_at,now()),updated_at=now() WHERE id=$1 AND customer_id=$2 AND channel='in_app' RETURNING id,read_at`,[customerNotificationRead[1],actor.customer_id]);
     if(!r.rowCount)throw new HttpError(404,'Notification not found.');
     return json(res,200,{notification:r.rows[0]});
   }
   if(method==='GET'&&path==='/api/ops/notifications'){
     requireStaff(actor);
-    const r=await pool.query(`SELECT id,template_code,payload,status,created_at,sent_at FROM public.notifications WHERE staff_id=$1 AND channel='in_app' ORDER BY created_at DESC LIMIT 100`,[actor.staff_id]);
+    const r=await db.query(`SELECT id,template_code,payload,status,created_at,sent_at FROM public.notifications WHERE staff_id=$1 AND channel='in_app' ORDER BY created_at DESC LIMIT 100`,[actor.staff_id]);
     return json(res,200,{notifications:r.rows});
   }
   if(method==='GET'&&path==='/api/customer/invoices'){
     requireActor(actor); if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const r=await pool.query(`SELECT i.id,i.invoice_number,i.service_order_id,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,o.order_number,b.booking_number,
+    const r=await db.query(`SELECT i.id,i.invoice_number,i.service_order_id,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,o.order_number,b.booking_number,
       COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0)::numeric(14,2) AS amount_paid,
       GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0)::numeric(14,2) AS outstanding_balance
       FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id AND o.customer_id=i.customer_id JOIN public.bookings b ON b.id=o.booking_id AND b.customer_id=i.customer_id
@@ -1537,16 +1677,16 @@ async function handle(req, res) {
   const cleaningChecklistRoute=routeMatch(path,/^\/api\/ops\/cleaning\/([0-9a-f-]+)\/checklist$/i);
   if(method==='GET'&&cleaningChecklistRoute){
     requirePermission(actor,'cleaning.manage');
-    const job=await pool.query(`SELECT cj.id,cj.service_order_id,b.branch_id,b.service_id FROM public.cleaning_jobs cj JOIN public.service_orders o ON o.id=cj.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE cj.id=$1`,[cleaningChecklistRoute[1]]);
+    const job=await db.query(`SELECT cj.id,cj.service_order_id,b.branch_id,b.service_id FROM public.cleaning_jobs cj JOIN public.service_orders o ON o.id=cj.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE cj.id=$1`,[cleaningChecklistRoute[1]]);
     if(!job.rowCount)throw new HttpError(404,'Cleaning job not found.');
     ensureBranchAccess(actor,job.rows[0].branch_id);
     const assignedOnly=actor.roles.includes('CLEANING_STAFF')&&!actor.permissions.has('staff.manage')&&!actor.roles.includes('CLEANING_SUPERVISOR');
-    if(assignedOnly){if(!actor.staff_id)throw new HttpError(403,'Your staff profile is not linked to this account.');const assigned=await pool.query(`SELECT 1 FROM public.service_assignments a WHERE a.service_order_id=$1 AND a.status IN ('assigned','accepted') AND (a.staff_id=$2 OR a.team_id IN (SELECT tm.team_id FROM public.team_members tm WHERE tm.staff_id=$2 AND tm.active_from<=current_date AND (tm.active_until IS NULL OR tm.active_until>=current_date))) LIMIT 1`,[job.rows[0].service_order_id,actor.staff_id]);if(!assigned.rowCount)throw new HttpError(403,'Checklist is available only for jobs assigned to your staff profile or active team.');}
-    const template=await pool.query(`SELECT id,name,version FROM public.cleaning_checklist_templates WHERE service_id=$1 AND is_active ORDER BY version DESC,created_at DESC LIMIT 1`,[job.rows[0].service_id]);
+    if(assignedOnly){if(!actor.staff_id)throw new HttpError(403,'Your staff profile is not linked to this account.');const assigned=await db.query(`SELECT 1 FROM public.service_assignments a WHERE a.service_order_id=$1 AND a.status IN ('assigned','accepted') AND (a.staff_id=$2 OR a.team_id IN (SELECT tm.team_id FROM public.team_members tm WHERE tm.staff_id=$2 AND tm.active_from<=current_date AND (tm.active_until IS NULL OR tm.active_until>=current_date))) LIMIT 1`,[job.rows[0].service_order_id,actor.staff_id]);if(!assigned.rowCount)throw new HttpError(403,'Checklist is available only for jobs assigned to your staff profile or active team.');}
+    const template=await db.query(`SELECT id,name,version FROM public.cleaning_checklist_templates WHERE service_id=$1 AND is_active ORDER BY version DESC,created_at DESC LIMIT 1`,[job.rows[0].service_id]);
     if(!template.rowCount)return json(res,200,{template:null,items:[]});
     const occurrenceId=url.searchParams.get('occurrence_id');
-    if(occurrenceId){const occurrence=await pool.query(`SELECT 1 FROM public.cleaning_occurrences WHERE id=$1 AND cleaning_job_id=$2 AND status='quality_check'`,[occurrenceId,job.rows[0].id]);if(!occurrence.rowCount)throw new HttpError(409,'Occurrence is not awaiting quality inspection.');}
-    const items=await pool.query(`SELECT i.id,i.item_code,i.label,i.area,i.is_required,i.sort_order,COALESCE(r.status,'pending') AS response_status,COALESCE(r.notes,'') AS response_notes FROM public.cleaning_checklist_items i LEFT JOIN public.cleaning_checklist_responses r ON r.checklist_item_id=i.id AND r.occurrence_id=$2 WHERE i.template_id=$1 ORDER BY i.sort_order,i.label`,[template.rows[0].id,occurrenceId]);
+    if(occurrenceId){const occurrence=await db.query(`SELECT 1 FROM public.cleaning_occurrences WHERE id=$1 AND cleaning_job_id=$2 AND status='quality_check'`,[occurrenceId,job.rows[0].id]);if(!occurrence.rowCount)throw new HttpError(409,'Occurrence is not awaiting quality inspection.');}
+    const items=await db.query(`SELECT i.id,i.item_code,i.label,i.area,i.is_required,i.sort_order,COALESCE(r.status,'pending') AS response_status,COALESCE(r.notes,'') AS response_notes FROM public.cleaning_checklist_items i LEFT JOIN public.cleaning_checklist_responses r ON r.checklist_item_id=i.id AND r.occurrence_id=$2 WHERE i.template_id=$1 ORDER BY i.sort_order,i.label`,[template.rows[0].id,occurrenceId]);
     return json(res,200,{template:template.rows[0],items:items.rows});
   }
 
@@ -1688,8 +1828,12 @@ async function handle(req, res) {
       const inv=await client.query(`SELECT i.*,o.id AS order_id FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id WHERE i.id=$1 AND i.customer_id=$2 FOR UPDATE OF i`,[invoiceId,actor.customer_id]);
       if(!inv.rowCount)throw new HttpError(404,'Invoice not found.');
       if(!['issued','part_paid'].includes(inv.rows[0].status))throw new HttpError(409,'Invoice is not payable.');
-      const paid=await client.query(`SELECT COALESCE(sum(amount),0)::numeric(14,2) AS paid FROM public.payments WHERE invoice_id=$1 AND status='succeeded'`,[invoiceId]);
-      const outstanding=(Number(inv.rows[0].total)-Number(paid.rows[0].paid)).toFixed(2);if(Number(outstanding)<=0)throw new HttpError(409,'Invoice is already fully paid.');
+      // One open payment per invoice: a second initiation returns the existing pending payment
+      // instead of creating another charge that could later settle as a double payment.
+      const open=await client.query(`SELECT id,status,amount,currency,provider FROM public.payments WHERE invoice_id=$1 AND customer_id=$2 AND status IN ('pending','authorized') ORDER BY created_at LIMIT 1`,[invoiceId,actor.customer_id]);
+      if(open.rowCount)return open.rows[0];
+      const paid=await client.query(`SELECT GREATEST($2::numeric(14,2)-COALESCE(sum(amount),0),0)::numeric(14,2) AS outstanding FROM public.payments WHERE invoice_id=$1 AND status='succeeded'`,[invoiceId,inv.rows[0].total]);
+      const outstanding=String(paid.rows[0].outstanding);if(!(Number(outstanding)>0))throw new HttpError(409,'Invoice is already fully paid.');
       if(process.env.NODE_ENV==='production'||process.env.MGT_ENABLE_MOCK_PAYMENTS!=='true')throw new HttpError(503,'No approved payment provider is configured for this environment.');
       const provider='mock';
       const p=await client.query(`INSERT INTO public.payments(service_order_id,invoice_id,customer_id,provider,idempotency_key,amount,currency,status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending') RETURNING id,status,amount,currency,provider`,[inv.rows[0].order_id,invoiceId,actor.customer_id,provider,key,outstanding,inv.rows[0].currency]);
@@ -1704,9 +1848,9 @@ async function handle(req, res) {
     if(!globalFinance&&!actor.branch_ids.length)throw new HttpError(403,'Your finance account has no assigned branch scope.');
     const values=globalFinance?[]:[actor.branch_ids],scope=globalFinance?'':'WHERE b.branch_id=ANY($1::uuid[])';
     const [invoices,payments,refunds]=await Promise.all([
-      pool.query(`SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,i.created_at,o.order_number FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id JOIN public.bookings b ON b.id=o.booking_id ${scope} ORDER BY i.issued_at DESC LIMIT 200`,values),
-      pool.query(`SELECT p.id,p.invoice_id,p.provider,p.amount,p.currency,p.status,p.received_at,p.created_at,o.order_number FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id ${scope} ORDER BY p.created_at DESC LIMIT 200`,values),
-      pool.query(`SELECT r.id,r.payment_id,r.amount,r.reason,r.status,r.created_at,r.updated_at,p.provider,p.currency,p.id AS payment_reference,o.order_number FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id ${scope} ORDER BY r.created_at DESC LIMIT 200`,values)
+      db.query(`SELECT i.id,i.invoice_number,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,i.created_at,o.order_number FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id JOIN public.bookings b ON b.id=o.booking_id ${scope} ORDER BY i.issued_at DESC LIMIT 200`,values),
+      db.query(`SELECT p.id,p.invoice_id,p.provider,p.amount,p.currency,p.status,p.received_at,p.created_at,o.order_number FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id ${scope} ORDER BY p.created_at DESC LIMIT 200`,values),
+      db.query(`SELECT r.id,r.payment_id,r.amount,r.reason,r.status,r.created_at,r.updated_at,p.provider,p.currency,p.id AS payment_reference,o.order_number FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id ${scope} ORDER BY r.created_at DESC LIMIT 200`,values)
     ]);
     return json(res,200,{invoices:invoices.rows,payments:payments.rows,refunds:refunds.rows});
   }
@@ -1719,22 +1863,28 @@ async function handle(req, res) {
       const p=await client.query(`SELECT p.*,b.branch_id FROM public.payments p JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE p.id=$1 FOR UPDATE OF p`,[refundCreate[1]]);
       if(!p.rowCount)throw new HttpError(404,'Payment not found.');ensureFinanceBranchAccess(actor,p.rows[0].branch_id);
       if(p.rows[0].status!=='succeeded')throw new HttpError(409,'Only a successfully settled payment can be refunded.');
-      const totals=await client.query(`SELECT COALESCE(sum(amount),0)::numeric(14,2) AS requested FROM public.refunds WHERE payment_id=$1 AND status IN ('requested','approved','processing','succeeded')`,[p.rows[0].id]);
-      if(Number(totals.rows[0].requested)+Number(amount)>Number(p.rows[0].amount))throw new HttpError(409,'Refund amount exceeds the unrefunded payment balance.');
+      // Decimal-safe: the comparison is done in PostgreSQL numeric, never in JavaScript floats.
+      const totals=await client.query(`SELECT (COALESCE(sum(amount),0)+$2::numeric(14,2))>$3::numeric(14,2) AS exceeds FROM public.refunds WHERE payment_id=$1 AND status IN ('requested','approved','processing','succeeded')`,[p.rows[0].id,amount,p.rows[0].amount]);
+      if(totals.rows[0].exceeds)throw new HttpError(409,'Refund amount exceeds the unrefunded payment balance.');
+      if(!actor.staff_id)throw new HttpError(403,'Refund requests require a linked staff profile.');
       const r=await client.query(`INSERT INTO public.refunds(payment_id,amount,reason,status,requested_by) VALUES($1,$2,$3,'requested',$4) RETURNING *`,[p.rows[0].id,amount,reason,actor.staff_id]);
-      await audit(client,actor,'refund.requested','refund',r.rows[0].id,null,r.rows[0],reason);return r.rows[0];
+      await audit(client,actor,'refund.requested','refund',r.rows[0].id,null,r.rows[0],reason,{branchId:p.rows[0].branch_id});return r.rows[0];
     });
     return json(res,201,{refund:result});
   }
   const refundApprove=routeMatch(path,/^\/api\/admin\/refunds\/([0-9a-f-]+)\/approve$/i);
   if(method==='POST'&&refundApprove){
-    requirePermission(actor,'finance.manage');
+    requirePermission(actor,'finance.manage');requirePermission(actor,'refund.approve');
+    if(!actor.staff_id)throw new HttpError(403,'Refund approval requires a linked staff profile.');
     const result=await transaction(async client=>{
       const q=await client.query(`SELECT r.*,p.status AS payment_status,b.branch_id FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id JOIN public.service_orders o ON o.id=p.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE r.id=$1 FOR UPDATE OF r`,[refundApprove[1]]);
       if(!q.rowCount)throw new HttpError(404,'Refund request not found.');ensureFinanceBranchAccess(actor,q.rows[0].branch_id);
       if(q.rows[0].status!=='requested'||q.rows[0].payment_status!=='succeeded')throw new HttpError(409,'Refund is no longer eligible for approval.');
-      const r=await client.query(`UPDATE public.refunds SET status='approved',approved_by=$1,updated_at=now() WHERE id=$2 RETURNING *`,[actor.staff_id,q.rows[0].id]);
-      await audit(client,actor,'refund.approved','refund',r.rows[0].id,q.rows[0],r.rows[0]);return r.rows[0];
+      // Maker-checker: the authenticated approver must differ from the staff member who raised it.
+      if(q.rows[0].requested_by&&q.rows[0].requested_by===actor.staff_id)throw new HttpError(403,'A refund must be approved by a different staff member from the one who requested it.','maker_checker_violation');
+      const r=await client.query(`UPDATE public.refunds SET status='approved',approved_by=$1,updated_at=now() WHERE id=$2 AND status='requested' RETURNING *`,[actor.staff_id,q.rows[0].id]);
+      if(!r.rowCount)throw new HttpError(409,'Refund is no longer eligible for approval.');
+      await audit(client,actor,'refund.approved','refund',r.rows[0].id,q.rows[0],r.rows[0],'',{branchId:q.rows[0].branch_id});return r.rows[0];
     });
     return json(res,200,{refund:result,execution_status:'provider_execution_not_configured'});
   }
@@ -1863,24 +2013,35 @@ async function handle(req, res) {
 }
 
 async function processInAppOutbox(){
-  try { await pool.query(`UPDATE public.notifications SET status='delivered',sent_at=COALESCE(sent_at,now()),attempts=attempts+1,updated_at=now() WHERE status='queued' AND channel='in_app' AND (next_attempt_at IS NULL OR next_attempt_at<=now())`); }
+  try { await withOwnTransaction({kind:'system'},client=>client.query(`UPDATE public.notifications SET status='delivered',sent_at=COALESCE(sent_at,now()),attempts=attempts+1,updated_at=now() WHERE status='queued' AND channel='in_app' AND (next_attempt_at IS NULL OR next_attempt_at<=now())`)); }
   catch(error){ console.error('MGT in-app notification worker error:',error.message); }
 }
 const notificationWorker=setInterval(processInAppOutbox,10000);
 notificationWorker.unref();
 
 const server = createServer(async (req,res)=>{
-  try { await handle(req,res); }
+  const requestId = randomUUID();
+  res.setHeader('x-request-id', requestId);
+  try { await handle(req,res,requestId); }
   catch(error) {
     const status=error instanceof HttpError?error.status:500;
-    if(status===500) console.error('MGT API error:',error);
+    if(status===500&&!['22P02','22003','23505','23514','23503','42501'].includes(error.code)) console.error('MGT API error:',requestId,error);
     const mapped = error.code === '22P02' ? { status: 400, code: 'invalid_identifier', message: 'One or more supplied identifiers are invalid.' }
       : error.code === '22003' ? { status: 400, code: 'numeric_range', message: 'A supplied numeric value is outside the supported range.' }
       : error.code === '23505' ? { status: 409, code: 'conflict', message: 'A record with these details already exists.' }
-      : error.code === '23514' ? { status: 409, code: 'business_rule', message: error.message }
+      : error.code === '23514' ? { status: 409, code: 'business_rule', message: error.constraint ? 'The change breaks a data integrity rule.' : error.message }
       : error.code === '23503' ? { status: 409, code: 'reference_conflict', message: 'A referenced record is missing or cannot be changed.' }
+      : error.code === '42501' ? { status: 403, code: 'forbidden', message: 'This action is not permitted for your account.' }
       : null;
-    json(res,mapped?.status||status,{error:{code:mapped?.code||error.code||'internal_error',message:mapped?.message||(status===500?'The request could not be completed.':error.message)}});
+    const finalStatus=mapped?.status||status;
+    if(error.code==='42501')console.warn('MGT database authorization refusal:',requestId,error.message);
+    // Security-relevant refusals are recorded even though the request transaction rolled back.
+    if(finalStatus===403||(finalStatus===401&&cookieValue(req,COOKIE))){
+      const actor=req.mgtActor||null;
+      await securityAudit({actor,action:'security.access_denied',entityType:'api_request',details:{method:req.method,path:String(req.url||'').split('?')[0].slice(0,200),status:finalStatus,code:mapped?.code||error.code||'forbidden',db_error:error.code==='42501'?true:undefined},outcome:'denied',requestId});
+    }
+    if(res.headersSent){res.end();return;}
+    json(res,finalStatus,{error:{code:mapped?.code||error.code||'internal_error',message:mapped?.message||(status===500?'The request could not be completed.':error.message),request_id:requestId}});
   }
 });
 try {
