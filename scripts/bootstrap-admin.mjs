@@ -16,14 +16,17 @@ try{
  const ident=await pool.query(`SELECT current_user,current_database(),current_setting('server_version_num')::int AS version_num,inet_server_port() AS port,inet_server_addr()::text AS address,(SELECT rolsuper FROM pg_roles WHERE rolname=current_user) AS superuser,(SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user) AS createdb,(SELECT rolcreaterole FROM pg_roles WHERE rolname=current_user) AS createrole,(SELECT rolbypassrls FROM pg_roles WHERE rolname=current_user) AS bypassrls`);
  const v=ident.rows[0];
  if(v.current_user!=='mgt_app'||v.current_database!=='mgt_drop_dash'||v.version_num<170000||v.version_num>=180000||v.port!==5432) throw new Error('Connected database identity/version does not match MGT PostgreSQL 17 runtime.');
- const existing=await pool.query(`SELECT count(*)::int AS n FROM public.auth_users u JOIN public.staff_user_roles ur ON ur.staff_id=u.staff_id JOIN public.staff_roles r ON r.id=ur.role_id WHERE u.account_type='staff' AND r.code='SUPER_ADMIN'`);
- if(existing.rows[0].n>0) throw new Error('A SUPER_ADMIN account already exists. Bootstrap is one-time and will not create another.');
  const salt=randomBytes(16).toString('hex');
  const key=await scrypt(password,salt,64);
  const hash=`scrypt$${salt}$${Buffer.from(key).toString('hex')}`;
  const client=await pool.connect();
  try{
   await client.query('BEGIN');
+  // Phase 8 RLS: one-time bootstrap is a trusted operator action and runs in the transaction-local
+  // system context. The setting disappears at COMMIT/ROLLBACK.
+  await client.query(`SELECT set_config('mgt.context','system',true),set_config('mgt.change_reason','One-time local SUPER_ADMIN bootstrap',true)`);
+  const existing=await client.query(`SELECT count(*)::int AS n FROM public.auth_users u JOIN public.staff_user_roles ur ON ur.staff_id=u.staff_id JOIN public.staff_roles r ON r.id=ur.role_id WHERE u.account_type='staff' AND r.code='SUPER_ADMIN'`);
+  if(existing.rows[0].n>0) throw new Error('A SUPER_ADMIN account already exists. Bootstrap is one-time and will not create another.');
   const staff=await client.query(`INSERT INTO public.staff_profiles(display_name,email,status,employment_type) VALUES($1,$2,'active','employee') RETURNING id`,[name,email]);
   const user=await client.query(`INSERT INTO public.auth_users(email,password_hash,account_type,staff_id,status) VALUES($1,$2,'staff',$3,'active') RETURNING id`,[email,hash,staff.rows[0].id]);
   await client.query(`UPDATE public.staff_profiles SET auth_subject=$1 WHERE id=$2`,[user.rows[0].id,staff.rows[0].id]);
