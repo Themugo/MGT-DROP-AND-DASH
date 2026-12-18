@@ -1,0 +1,32 @@
+{
+  "run": "P8WEB-MXSSQ6BZ",
+  "web": "http://127.0.0.1:4174",
+  "finished_at": "2026-12-18T09:38:54.258Z",
+  "results": [
+    {
+      "name": "Anonymous visitor opening /account gets the public site, not the portal",
+      "status": "PASS",
+      "detail": "redirected to /, API 401"
+    },
+    {
+      "name": "Customer sees no staff navigation and staff APIs refuse the customer session",
+      "status": "PASS",
+      "detail": "nav hidden; finance/bookings/approve 403; revoked session cleared the portal"
+    },
+    {
+      "name": "Cashier is not offered refund approval and a direct approval request is refused",
+      "status": "PASS",
+      "detail": "hidden in UI; direct POST 403 (request ad958d12)"
+    },
+    {
+      "name": "Finance officer cannot approve their own refund request (maker-checker shown in UI)",
+      "status": "PASS",
+      "detail": "UI refusal: \"A refund must be approved by a different staff member from the one who requested it. (refe\"; refund unchanged; idle session signed out"
+    },
+    {
+      "name": "Refusals were audited with request correlation",
+      "status": "PASS",
+      "detail": "101 denial audits in the last 10 minutes"
+    }
+  ]
+}
