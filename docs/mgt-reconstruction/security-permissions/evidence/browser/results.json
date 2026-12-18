@@ -1,7 +1,7 @@
 {
-  "run": "P8WEB-MXSSQ6BZ",
+  "run": "P8WEB-MXSSWX9C",
   "web": "http://127.0.0.1:4174",
-  "finished_at": "2026-12-18T09:38:54.258Z",
+  "finished_at": "2026-12-18T09:44:09.575Z",
   "results": [
     {
       "name": "Anonymous visitor opening /account gets the public site, not the portal",
@@ -16,7 +16,7 @@
     {
       "name": "Cashier is not offered refund approval and a direct approval request is refused",
       "status": "PASS",
-      "detail": "hidden in UI; direct POST 403 (request ad958d12)"
+      "detail": "hidden in UI; direct POST 403 (request 5267faa9)"
     },
     {
       "name": "Finance officer cannot approve their own refund request (maker-checker shown in UI)",
@@ -26,7 +26,7 @@
     {
       "name": "Refusals were audited with request correlation",
       "status": "PASS",
-      "detail": "101 denial audits in the last 10 minutes"
+      "detail": "51 denial audits in the last 10 minutes"
     }
   ]
 }

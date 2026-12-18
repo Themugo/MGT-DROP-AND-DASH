@@ -1,0 +1,7 @@
+PASS  Anonymous visitor opening /account gets the public site, not the portal :: redirected to /, API 401
+PASS  Customer sees no staff navigation and staff APIs refuse the customer session :: nav hidden; finance/bookings/approve 403; revoked session cleared the portal
+PASS  Cashier is not offered refund approval and a direct approval request is refused :: hidden in UI; direct POST 403 (request 5267faa9)
+PASS  Finance officer cannot approve their own refund request (maker-checker shown in UI) :: UI refusal: "A refund must be approved by a different staff member from the one who requested it. (refe"; refund unchanged; idle session signed out
+PASS  Refusals were audited with request correlation :: 51 denial audits in the last 10 minutes
+
+Phase 8 browser security checks P8WEB-MXSSWX9C: 5/5 passed

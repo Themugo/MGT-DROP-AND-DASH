@@ -1,7 +1,7 @@
 {
-  "run": "P8SEC-MXSSFK7V",
+  "run": "P8SEC-MXSSWUHM",
   "api": "http://127.0.0.1:4179",
-  "finished_at": "2026-12-18T09:30:38.384Z",
+  "finished_at": "2026-12-18T09:44:05.171Z",
   "pass": 123,
   "fail": 0,
   "results": [
@@ -9,7 +9,7 @@
       "group": "setup",
       "name": "synthetic two-branch fixture created",
       "status": "PASS",
-      "detail": "branches 99f3d10e-7e5d-4e8a-842d-71893c179c3a / a40f53e5-c6b7-457f-8ea4-eeec9d3061e2"
+      "detail": "branches 811a0397-bb7e-4a27-a8c3-89c6b1b7f064 / 339651ee-4750-4bb3-b77f-28b9141a4e3d"
     },
     {
       "group": "setup",
@@ -27,13 +27,13 @@
       "group": "setup",
       "name": "two independent synthetic customers registered",
       "status": "PASS",
-      "detail": "6e4449f7-497e-45b1-a20d-9f2b54b44ba3 / 5b0c656a-fa85-48cf-b9fd-870114ab6624"
+      "detail": "7b93ac3f-37da-4843-8505-f3bbdeacd017 / 3cbb8ac9-92bd-4cdf-8a57-40611804a5da"
     },
     {
       "group": "setup",
       "name": "bookings, confirmations, invoices and a settled payment created",
       "status": "PASS",
-      "detail": "orders 75ed4886-2234-4327-806c-81747a5dd289 / fc530fa0-d399-4329-96cd-f3b6dae87ae2"
+      "detail": "orders 384f712e-22d7-46de-9960-1384c64b41aa / 1891bfe2-3259-46e3-b46d-04706d57476c"
     },
     {
       "group": "customer-isolation",
@@ -459,7 +459,7 @@
       "group": "audit",
       "name": "Access denial is audited with request correlation",
       "status": "PASS",
-      "detail": "correlation 4c8e1a93-9e70-48a7-9a7f-f10eb3782180"
+      "detail": "correlation 60f3f8e6-e133-47dd-9ad6-df675a790002"
     },
     {
       "group": "audit",
@@ -729,7 +729,7 @@
       "group": "workflow-regression",
       "name": "Customer quote request and support reply still work",
       "status": "PASS",
-      "detail": "90257f9f-6254-42e9-bb79-22a292f2e5b2"
+      "detail": "321f8264-e91c-48fa-b4bb-45035d1d71f3"
     },
     {
       "group": "workflow-regression",
