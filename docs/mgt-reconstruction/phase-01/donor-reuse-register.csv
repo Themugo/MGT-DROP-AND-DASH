@@ -1,0 +1,9 @@
+donor_capability,evidence,mgt_disposition,classification,conditions
+Generic UI primitives,Topline src/components/ui,Potential selective reuse,ADAPT,"Review accessibility, license, dependencies and styles"
+Forms/validation,Topline frontend forms,Potential selective reuse,ADAPT,MGT-owned schemas and tests
+Formatting,Generic donor patterns; MGT format.ts local,MGT utility retained,KEEP,No runtime donor dependency
+Auth/RBAC,Topline Supabase/Auth and staff RBAC,Reference only,DEFER,Do not copy Supabase config
+Payments/finance,Topline payment/finance modules,Reference only,DEFER,Design MGT booking links and idempotency
+Communications,Topline outbox/provider functions,Reference only,ADAPT,"New MGT accounts, consent and secrets"
+Topline schema/config/data,"Donor migrations, env and production records",Never import,EXCLUDE,Strict separation
+Flooring/product workflows,Topline shop/product/install/project modules,Do not transfer,EXCLUDE,MGT is laundry and cleaning

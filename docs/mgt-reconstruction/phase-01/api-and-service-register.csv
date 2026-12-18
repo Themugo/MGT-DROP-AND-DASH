@@ -1,0 +1,4 @@
+name,source_file,kind,status,classification,notes
+Migration runner,scripts/migrate.mjs,Database infrastructure script,Present,KEEP / HARDEN,Not a business API
+Isolation verifier,scripts/verify-isolation.mjs,Verification script,Present,KEEP,Static boundary checks
+Foundation verifier,scripts/verify-foundation.mjs,Verification script,Present,KEEP,Required-file check

@@ -1,0 +1,5 @@
+name,source_file,kind,dependencies,status,classification,notes
+App,src/App.tsx,Root React component,src/lib/format.ts,Present,KEEP foundation / ADAPT later,"Inline header, intro, cards, boundary and footer"
+React root,src/main.tsx,Application bootstrap,react; react-dom; App; styles.css,Present,KEEP,React.StrictMode root
+formatKES,src/lib/format.ts,Formatting utility,Intl.NumberFormat,Present,KEEP,KES locale formatter
+slugify,src/lib/format.ts,String utility,String.normalize,Present,KEEP,Unicode normalization and slug generation

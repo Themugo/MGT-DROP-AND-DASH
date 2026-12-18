@@ -1,0 +1,16 @@
+service_code,category,service_name,proposed_price_basis,fulfilment_mode,capability_gate,launch_status
+LND-WF,Laundry,Wash & fold,per_kg,collection_delivery|branch_dropoff,laundry_intake|washing|drying|quality_control,Planned; not publicly active
+LND-WI,Laundry,Wash & iron,per_kg|per_garment,collection_delivery|branch_dropoff,laundry_intake|washing|drying|ironing|quality_control,Planned; not publicly active
+LND-IO,Laundry,Iron only,per_garment,collection_delivery|branch_dropoff,garment_intake|ironing|quality_control,Planned; not publicly active
+LND-DC,Laundry,Dry cleaning,per_garment,collection_delivery|branch_dropoff,specialist_supplier|garment_assessment|quality_control,Capability approval required
+LND-BB,Laundry,Duvets & bulky bedding,per_item|fixed_package,collection_delivery|branch_dropoff,bulky_equipment|drying_capacity|quality_control,Capability approval required
+LND-ST,Laundry,Stain & special treatment,per_item|per_garment,collection_delivery|branch_dropoff,stain_assessment|specialist_training|customer_approval,Capability approval required
+LND-DL,Laundry,Delicate & hand wash,per_garment|per_kg,collection_delivery|branch_dropoff,delicate_handling|trained_staff|quality_control,Capability approval required
+LND-CL,Laundry,Commercial laundry,per_kg|fixed_package|hybrid,collection_delivery|branch_dropoff,commercial_capacity|contract_terms|quality_control,Planned; commercial operating model pending
+CLN-RS,Residential cleaning,Residential standard cleaning,per_room|per_area|fixed_package|hourly,onsite,cleaning_team|residential_checklist|quality_control,Owner-approved launch segment; readiness pending
+CLN-RD,Residential cleaning,Residential deep cleaning,per_room|per_area|fixed_package|hourly,onsite,deep_cleaning_equipment|cleaning_team|deep_cleaning_checklist,Owner-approved launch segment; readiness pending
+CLN-RM,Residential cleaning,Move-in / move-out cleaning,per_area|fixed_package|site_quote,onsite,property_assessment|cleaning_team|turnover_checklist,Scope and capability approval required
+CLN-OF,Office & commercial cleaning,Office cleaning,per_area|hourly|team_hour|recurring_package|site_quote,onsite,commercial_team|site_access|commercial_checklist,Owner-approved launch segment; readiness pending
+CLN-CP,Office & commercial cleaning,Commercial premises cleaning,per_area|hourly|team_hour|site_quote,onsite,commercial_team|site_access|commercial_checklist,Owner-approved launch segment; readiness pending
+CLN-PC,Specialist cleaning,Post-construction cleaning,site_quote|per_area,onsite,risk_assessment|specialist_equipment|ppe,Capability approval required
+CLN-UP,Specialist cleaning,Upholstery carpet & mattress cleaning,per_item|per_area|site_quote,onsite,specialist_equipment|material_assessment|trained_staff,Capability approval required

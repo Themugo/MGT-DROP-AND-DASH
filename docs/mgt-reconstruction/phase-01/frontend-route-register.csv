@@ -1,0 +1,2 @@
+route_or_entry,source_file,kind,status,classification,notes
+/,index.html; src/main.tsx; src/App.tsx,Root SPA entry,Present,KEEP foundation,No router package or route registry; single root screen

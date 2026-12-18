@@ -1,0 +1,14 @@
+role,service.rollout.read,service.rollout.activate,service.catalogue.manage,service.readiness.manage,pricing.manage,branch.manage,zone.manage,booking.read.all,booking.read.branch,booking.manage,laundry.manage,cleaning.manage,fulfilment.manage,staff.manage,finance.read,finance.manage,customer.support,reports.read,audit.read,customer.self.read,customer.self.manage
+SUPER_ADMIN,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes
+BUSINESS_ADMIN,yes,yes,yes,yes,yes,yes,yes,yes,no,yes,yes,yes,yes,yes,yes,yes,yes,yes,yes,no,no
+OPERATIONS_MANAGER,yes,no,no,yes,no,no,no,yes,no,yes,yes,yes,yes,yes,no,no,yes,yes,no,no,no
+BRANCH_MANAGER,yes,no,no,yes,no,no,no,no,yes,yes,yes,yes,yes,yes,no,no,yes,yes,no,no,no
+LAUNDRY_SUPERVISOR,no,no,no,no,no,no,no,no,yes,no,yes,no,no,no,no,no,no,yes,no,no,no
+CLEANING_SUPERVISOR,no,no,no,no,no,no,no,no,yes,no,no,yes,no,no,no,no,no,yes,no,no,no
+CUSTOMER_SUPPORT,no,no,no,no,no,no,no,no,yes,yes,no,no,no,no,no,no,yes,no,no,no,no
+FINANCE_OFFICER,no,no,no,no,no,no,no,no,no,no,no,no,no,no,yes,yes,no,yes,no,no,no
+CASHIER,no,no,no,no,no,no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no,no
+DRIVER,no,no,no,no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no,no
+LAUNDRY_OPERATOR,no,no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no,no
+CLEANING_STAFF,no,no,no,no,no,no,no,no,no,no,no,yes,no,no,no,no,no,no,no,no,no
+CUSTOMER,no,no,no,no,no,no,no,no,no,no,no,no,no,no,no,no,no,no,no,yes,yes

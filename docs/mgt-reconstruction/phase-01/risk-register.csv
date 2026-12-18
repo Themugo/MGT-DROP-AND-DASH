@@ -1,0 +1,9 @@
+risk_id,severity,finding,status,required_action
+P1-001,BLOCKER,Docker unavailable,BLOCKED,Run on a host with Docker Engine or Docker Desktop
+P1-002,BLOCKER,No live PostgreSQL,BLOCKED,Start and verify the dedicated MGT PostgreSQL 17 database
+P1-003,BLOCKER,npm registry DNS error,BLOCKED,Restore registry DNS/network access and generate a reviewed lockfile
+P1-005,HIGH,mgt_app bootstrap superuser,REMEDIATED IN SOURCE; LIVE VERIFY BLOCKED,Run fresh-volume role bootstrap or reviewed existing-volume role transition and verify effective privileges
+P1-006,HIGH,Runner did not enforce exact port or connected server identity,REMEDIATED IN SOURCE; LIVE VERIFY BLOCKED,Run live database target and identity checks against the MGT container
+P1-007,MEDIUM,Database scripts did not load .env,REMEDIATED IN SOURCE,Verify npm database scripts load the intended local environment on the target host
+P1-008,HIGH,Existing database volumes do not rerun init scripts,OPEN,Use the non-destructive existing-volume role transition; never delete the volume
+P1-009,BLOCKER,No package lockfile or installed dependencies,BLOCKED,Restore npm registry access; generate package-lock.json and run npm ci

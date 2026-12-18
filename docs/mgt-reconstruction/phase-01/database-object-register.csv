@@ -1,0 +1,6 @@
+object_name,object_type,source_file,definition,live_status,classification,notes
+public.schema_migrations,table,database/bootstrap/001-create-migration-ledger.sql; scripts/migrate.mjs,version text PK; checksum_sha256 char(64) NOT NULL; applied_at timestamptz DEFAULT now(),BLOCKED,KEEP,Source-defined only
+public.system_metadata,table,database/migrations/0001_foundation_metadata.sql,key text PK; value text NOT NULL; updated_at timestamptz DEFAULT now(),BLOCKED,KEEP,MGT identity metadata
+mgt_bootstrap,role,docker-compose.yml; database/bootstrap/000-create-mgt-roles.sh,Fresh-volume initialization administrator,BLOCKED,RESTRICTED,Source-defined; live role attributes not verified
+mgt_migrator,role,docker-compose.yml; database/bootstrap/000-create-mgt-roles.sh,Database owner and migration DDL identity,BLOCKED,KEEP,Source-defined; live grants not verified
+mgt_app,role,docker-compose.yml; database/bootstrap/000-create-mgt-roles.sh,Non-superuser application runtime identity,BLOCKED,KEEP,Source-defined; live grants not verified

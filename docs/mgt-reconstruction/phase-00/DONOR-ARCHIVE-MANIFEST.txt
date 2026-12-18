@@ -1,0 +1,6 @@
+Audited donor archive: MGT-DROP-DASH-PHASE-01-AUDIT-2026-12-12.zip
+SHA-256: c98d1947ee67d2bd02bec768aba59437ae8a948e2c6fe39b4883588373333b69
+Original donor archive: TOPLINE-FLOORING-RECONCILED-2026-12-12(1).zip
+SHA-256: 2f29fd2d15cec3cb0b76296d396afa51b1dcd742607b6e6becc943123768880c
+
+These files were inspection inputs only. Neither archive is included in the MGT project repository or foundation ZIP.

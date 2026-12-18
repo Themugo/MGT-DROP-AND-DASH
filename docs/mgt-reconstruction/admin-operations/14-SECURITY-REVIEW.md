@@ -1,0 +1,5 @@
+# Security Review
+
+Source changes retain parameterized SQL, authenticated staff actor resolution, backend permission checks and branch scoping. Dashboard output is permission-filtered. Workforce data is restricted to staff managers. Booking confirmation locks the booking and selected capacity slot and verifies linked quote approval. Assignment endpoints retain skill/branch/conflict checks. Laundry operators and cleaning staff are restricted to directly assigned or active-team work; drivers are restricted to fulfilment legs assigned to their own staff profile. Quality decisions are supervisor/manager-only. Assignment completion is limited to the assigned staff/team or an authorised manager and requires the service workflow to be ready/completed. Dispatch and job transitions are guarded; fulfilment failure requires a reason. Sensitive report exports create an audit event.
+
+No live penetration test, API integration test, two-branch runtime test or database privilege audit was possible. No RLS is claimed. The UI is not a security boundary.

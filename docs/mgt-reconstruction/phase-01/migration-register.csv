@@ -1,0 +1,2 @@
+filename,path,sequence,sha256,source_status,live_status,classification
+0001_foundation_metadata.sql,database/migrations/0001_foundation_metadata.sql,0001,3880a6c6fa35540d0ab9aa1ab07aec6a3d822da6f077c32004dc417efe3aeb2c,Present,UNKNOWN — DB unavailable,KEEP

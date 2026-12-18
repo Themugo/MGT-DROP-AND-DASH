@@ -1,0 +1,12 @@
+from,to,relationship,status,risk
+index.html,src/main.tsx,HTML module entry,Verified,Single root entry
+src/main.tsx,src/App.tsx,React render,Verified,No route layer
+src/main.tsx,src/styles.css,Styles import,Verified,Single stylesheet
+src/App.tsx,src/lib/format.ts,Utility import,Verified,One helper module
+scripts/migrate.mjs,pg,Package dependency,Declared; not installed,Runtime blocked
+scripts/migrate.mjs,DATABASE_URL,Environment dependency,Source verified,Loads .env through Node --env-file-if-exists
+docker-compose.yml,MGT_DB_BOOTSTRAP_PASSWORD; MGT_DB_MIGRATION_PASSWORD; MGT_DB_RUNTIME_PASSWORD,Compose interpolation,Source updated; Docker absent,Fresh-volume role bootstrap not live-tested
+migration 0001,public.schema_migrations,Ledger dependency,Bootstrap/runner create,Live status unknown
+scripts/migrate.mjs,scripts/db-target.mjs,Target and connected-server validation,Source verified; 20 assertions pass,Live database identity remains blocked
+scripts/migrate.mjs,pg,Package dependency,Declared; not installed,Database status/migration cannot run until npm install succeeds
+database/maintenance/001-transition-existing-volume-roles.sql,Existing MGT volume,Non-destructive role transition,Source prepared; not executed,Requires verified local MGT database and current admin credentials

@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: mgt-drop-dash-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mgt_drop_dash
+      POSTGRES_USER: mgt_bootstrap
+      POSTGRES_PASSWORD: ${MGT_DB_BOOTSTRAP_PASSWORD:?Set MGT_DB_BOOTSTRAP_PASSWORD in .env}
+      MGT_DB_MIGRATION_PASSWORD: ${MGT_DB_MIGRATION_PASSWORD:?Set MGT_DB_MIGRATION_PASSWORD in .env}
+      MGT_DB_RUNTIME_PASSWORD: ${MGT_DB_RUNTIME_PASSWORD:?Set MGT_DB_RUNTIME_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - mgt_postgres_data:/var/lib/postgresql/data
+      - ./database/bootstrap:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mgt_bootstrap -d mgt_drop_dash"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  mgt_postgres_data:
+    name: mgt_drop_dash_postgres_data
