@@ -4,7 +4,7 @@ import PublicWebsite from './PublicWebsite';
 import CustomerPortal from './CustomerPortal';
 import CustomerSupportInbox from './CustomerSupportInbox';
 import AdminOperationsPortal from './AdminOperationsPortal';
-import { apiRequest, SESSION_EXPIRED_EVENT } from './lib/http';
+import { apiRequest, SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './lib/http';
 
 type User = { id: string; email: string; account_type: 'customer' | 'staff'; display_name?: string; roles?: string[]; permissions?: string[]; global_permissions?: string[]; session_idle_minutes?: number };
 type Service = {
@@ -228,11 +228,14 @@ export default function App() {
     await run(async () => {
       const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
       const data = await api<{user:User}>(endpoint,{method:'POST',body:JSON.stringify(auth)});
-      setUser(data.user);
-      if (data.user.account_type === 'customer') { window.history.pushState({}, '', '/account'); setPage('customer'); await loadCustomer(); }
+      // Load the canonical server identity (roles and effective permission codes) for the new session.
+      const identity = await api<{user:User|null}>('/api/auth/me');
+      const signedIn = identity.user || data.user;
+      setUser(signedIn);
+      if (signedIn.account_type === 'customer') { window.history.pushState({}, '', '/account'); setPage('customer'); await loadCustomer(); }
       else {
-        setPage(data.user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))?'admin':'operations');
-        if(data.user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))){await loadAdmin();}
+        setPage(signedIn.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))?'admin':'operations');
+        if(signedIn.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))){await loadAdmin();}
       }
       await loadPublic();
     }, authMode === 'register' ? 'Customer account created.' : 'Signed in successfully.');
@@ -250,7 +253,7 @@ export default function App() {
       setUser(null); setServices([]); setBranches([]); setStaffQuotes([]); setCapacitySlots([]); setCustomerAddresses([]); setSelectedAddress('');
       setPage(current => isPublicRoute(current) ? current : 'home');
       if (!isPublicRoute(pageFromLocation())) window.history.replaceState({}, '', '/');
-      setNotice(''); setError('Your session has ended. Please sign in again to continue.');
+      setNotice(''); setError(SESSION_EXPIRED_MESSAGE);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);

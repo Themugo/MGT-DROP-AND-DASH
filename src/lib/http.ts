@@ -9,6 +9,7 @@
 // * A 403 is shown as a clear refusal and carries the server request id for support follow-up.
 
 export const SESSION_EXPIRED_EVENT = 'mgt:session-expired';
+export const SESSION_EXPIRED_MESSAGE = 'Your session has ended. Please sign in again to continue.';
 
 export class ApiError extends Error {
   status: number;
@@ -34,7 +35,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     const requestId: string | undefined = data?.error?.request_id || response.headers.get('x-request-id') || undefined;
     if (response.status === 401 && !path.startsWith('/api/auth/')) {
       window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
-      throw new ApiError('Your session has ended. Please sign in again.', 401, data?.error?.code, requestId);
+      throw new ApiError(SESSION_EXPIRED_MESSAGE, 401, data?.error?.code, requestId);
     }
     if (response.status === 403) {
       const base = data?.error?.message || 'This action is not permitted for your account.';
