@@ -4,8 +4,9 @@ import PublicWebsite from './PublicWebsite';
 import CustomerPortal from './CustomerPortal';
 import CustomerSupportInbox from './CustomerSupportInbox';
 import AdminOperationsPortal from './AdminOperationsPortal';
+import { apiRequest, SESSION_EXPIRED_EVENT } from './lib/http';
 
-type User = { id: string; email: string; account_type: 'customer' | 'staff'; display_name?: string; roles?: string[] };
+type User = { id: string; email: string; account_type: 'customer' | 'staff'; display_name?: string; roles?: string[]; permissions?: string[]; global_permissions?: string[]; session_idle_minutes?: number };
 type Service = {
   id: string; code: string; name: string; description: string; service_family: 'laundry' | 'cleaning';
   customer_segment: string; pricing_basis: string[]; implementation_status: string; readiness_status: string;
@@ -27,15 +28,7 @@ const pageFromLocation = (): Page => { const path=window.location.pathname; if(p
 const serviceSlugFromLocation = () => decodeURIComponent(window.location.pathname.split('/')[2] || '');
 const isPublicRoute = (page: Page) => ['home','services','pricing','how','contact','service-detail'].includes(page);
 
-async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    ...options, credentials: 'same-origin',
-    headers: { ...(options.body ? { 'content-type': 'application/json' } : {}), ...options.headers },
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || `Request failed (${response.status})`);
-  return data as T;
-}
+const api = apiRequest;
 const fmt = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 const statusClass = (value: string) => ['ready','verified','completed','active','passed'].includes(value) ? 'good' : ['failed','blocked','paused','suspended'].includes(value) ? 'bad' : 'pending';
 
@@ -249,6 +242,19 @@ export default function App() {
     await api('/api/auth/logout',{method:'POST',body:'{}'});
     setUser(null); window.history.pushState({}, '', '/'); setPage('home'); setDetailSlug(''); setServices([]); setBranches([]); setCustomerAddresses([]); setSelectedAddress(''); setCustomerRefreshVersion(v=>v+1);
   },'Signed out.');
+
+  // Phase 8: when the API reports that the session is no longer valid (expired, idle timeout,
+  // revoked or suspended) drop the cached identity and every protected view immediately.
+  useEffect(() => {
+    const onExpired = () => {
+      setUser(null); setServices([]); setBranches([]); setStaffQuotes([]); setCapacitySlots([]); setCustomerAddresses([]); setSelectedAddress('');
+      setPage(current => isPublicRoute(current) ? current : 'home');
+      if (!isPublicRoute(pageFromLocation())) window.history.replaceState({}, '', '/');
+      setNotice(''); setError('Your session has ended. Please sign in again to continue.');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   const updateReadiness = (service: Service, checkCode: string, status: string) => {
     if(status==='passed'&&!readinessEvidence.trim()){setError('Enter an evidence reference before passing a readiness check.');return;}

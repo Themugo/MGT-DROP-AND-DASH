@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiRequest } from './lib/http';
 import type { FormEvent } from 'react';
 
 type Props = { onLogout: () => void; onRequestService: () => void; onRequestQuote:()=>void; onBookApprovedQuote:(quote:Quote)=>void; refreshVersion:number };
@@ -17,12 +18,7 @@ type Slot = { id:string; starts_at:string; ends_at:string; remaining:number };
 type Zone = { id:string; name:string };
 type Tab = 'overview'|'bookings'|'tracking'|'quotes'|'addresses'|'payments'|'notifications'|'support'|'account';
 
-async function request<T>(path:string, options:RequestInit={}):Promise<T>{
-  const response=await fetch(path,{...options,credentials:'same-origin',headers:{...(options.body?{'content-type':'application/json'}:{}),...options.headers}});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data?.error?.message||`Request failed (${response.status})`);
-  return data as T;
-}
+const request=apiRequest;
 const title=(v:string)=>String(v||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 const date=(v?:string|null)=>v?new Date(v).toLocaleString(): 'Not scheduled';
 const money=(currency:string,value:string|number|null|undefined)=>value==null?'Awaiting confirmation':`${currency} ${Number(value).toLocaleString('en-KE',{minimumFractionDigits:2,maximumFractionDigits:2})}`;

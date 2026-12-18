@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { apiRequest } from './lib/http';
 import type { FormEvent } from 'react';
 
 type Ticket={id:string;ticket_number:string;category:string;subject:string;status:string;priority:string;created_at:string;updated_at:string;customer_name:string;customer_phone:string|null;branch_id:string|null;message_count:number};
 type Message={id:string;author_type:string;body:string;is_internal:boolean;created_at:string};
-async function api<T>(path:string,options:RequestInit={}):Promise<T>{const r=await fetch(path,{...options,credentials:'same-origin',headers:{...(options.body?{'content-type':'application/json'}:{}),...options.headers}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d?.error?.message||`Request failed (${r.status})`);return d as T;}
+const api=apiRequest;
 const fmt=(v:string)=>v.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 export default function CustomerSupportInbox(){
  const [tickets,setTickets]=useState<Ticket[]>([]),[selected,setSelected]=useState<Ticket|null>(null),[messages,setMessages]=useState<Message[]>([]),[reply,setReply]=useState(''),[internal,setInternal]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
