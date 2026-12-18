@@ -1,0 +1,125 @@
+PASS  [setup] synthetic two-branch fixture created
+PASS  [setup] staff sessions established
+PASS  [setup] laundry service published and slots available in both branches
+PASS  [setup] two independent synthetic customers registered
+PASS  [setup] bookings, confirmations, invoices and a settled payment created
+PASS  [customer-isolation] A cannot view B booking (URL IDOR)
+PASS  [customer-isolation] A cannot view B booking tracking
+PASS  [customer-isolation] A cannot cancel B booking
+PASS  [customer-isolation] A cannot reschedule B booking
+PASS  [customer-isolation] A cannot read B invoice
+PASS  [customer-isolation] A cannot pay B invoice (body IDOR)
+PASS  [customer-isolation] A payment history excludes B payments
+PASS  [customer-isolation] A cannot read B support ticket
+PASS  [customer-isolation] A cannot post into B support ticket
+PASS  [customer-isolation] A cannot link B booking to own ticket (body IDOR)
+PASS  [customer-isolation] A cannot book with B address (body IDOR)
+PASS  [customer-isolation] A cannot update B address
+PASS  [customer-isolation] A cannot mark B notification read
+PASS  [customer-isolation] Supplied customer_id in booking body is ignored (ownership reassignment)
+PASS  [customer-isolation] Query-filter manipulation (?customer_id=B) returns only own bookings
+PASS  [customer-isolation] Customer overview aggregates exclude other customers
+PASS  [customer-isolation] No attachment/download endpoint exists to abuse
+PASS  [customer-isolation] Customer is refused on staff and admin APIs
+FAIL  [staff-rbac] Unauthenticated request to admin bookings is 401 (not 500) ::  expected HTTP 401 got 500: {"error":{"code":"internal_error","message":"The request could not be completed."}}
+PASS  [staff-rbac] Suspended staff cannot sign in
+FAIL  [staff-rbac] Session of staff suspended after login is rejected ::  expected HTTP 401 got 500: {"error":{"code":"internal_error","message":"The request could not be completed."}}
+PASS  [staff-rbac] Staff with no role is refused bookings, queue and finance
+PASS  [staff-rbac] Cashier (finance.read) can view but cannot request refunds
+PASS  [staff-rbac] Operator cannot record quality decisions
+PASS  [staff-rbac] Operator cannot assign staff (staff.manage)
+PASS  [staff-rbac] Driver cannot assign drivers (needs fulfilment.manage + staff.manage)
+PASS  [staff-rbac] Role escalation via request body (roles/permissions fields) has no effect
+PASS  [staff-rbac] Operator can only move jobs assigned to them
+PASS  [staff-rbac] Assignment accept by a non-assignee is refused (assignment manipulation)
+PASS  [branch-isolation] Branch A manager booking list excludes Branch B
+PASS  [branch-isolation] Branch escalation via ?branch_id=B is ignored for bookings
+PASS  [branch-isolation] Branch A manager cannot confirm a Branch B booking
+PASS  [branch-isolation] Branch A manager cannot move a Branch B order
+PASS  [branch-isolation] Branch A manager cannot assign staff to a Branch B order
+PASS  [branch-isolation] Branch A manager cannot assign Branch A staff to a Branch B order (team/staff reassignment)
+PASS  [branch-isolation] Branch A operations queue excludes Branch B
+PASS  [branch-isolation] Branch A workforce excludes Branch B staff
+PASS  [branch-isolation] Branch A reports refuse ?branch_id=B
+PASS  [branch-isolation] Branch A report aggregates exclude Branch B
+PASS  [branch-isolation] Branch-scoped finance officer cannot see Branch B invoices
+PASS  [branch-isolation] Branch-scoped finance officer cannot refund a Branch B payment
+PASS  [branch-isolation] Branch A support agent cannot read a Branch B ticket
+PASS  [branch-isolation] Branch A support inbox excludes Branch B tickets
+PASS  [branch-isolation] Driver cannot update a leg assigned to another driver
+PASS  [financial] Forged payment callback (bad signature) rejected
+PASS  [financial] Unsigned callback rejected
+FAIL  [financial] Duplicate pending payment initiation reuses the open payment (no double charge) :: two payments (2) for one invoice
+PASS  [financial] Manipulated callback amount rejected
+PASS  [financial] Altered callback currency rejected
+PASS  [financial] Valid callback settles; duplicate callback is idempotent; replay with altered payload rejected
+PASS  [financial] Second success event for a settled payment cannot double-settle
+PASS  [financial] Paid invoice cannot be paid again
+PASS  [financial] Refund exceeding captured funds rejected
+FAIL  [financial] Maker-checker: requester cannot approve own refund ::  expected HTTP 403 got 200: {"refund":{"id":"d8dfcf77-9270-4254-936e-068166116a1f","payment_id":"3407116d-9823-4266-8428-547dff9931c6","amount":"100.00","reason":"Security test partial refund","status":"approved","provider_reference":null,"requested_by":"0beee691-a74f
+PASS  [financial] Previous refunds are counted toward the refundable balance
+PASS  [financial] Cashier cannot approve a refund
+FAIL  [financial] Independent finance approver can approve once; duplicate approval rejected :: approve expected HTTP 200 got 409: {"error":{"code":"request_error","message":"Refund is no longer eligible for approval."}}
+PASS  [financial] Unauthorized financial export refused
+PASS  [financial] Reports for a user without finance.read contain no finance section
+PASS  [financial] Unauthorized invoice creation refused
+PASS  [financial] Customer payment payload does not expose provider metadata
+FAIL  [session] Logout revokes the session (revoked session reuse) ::  expected HTTP 401 got 500: {"error":{"code":"internal_error","message":"The request could not be completed."}}
+FAIL  [session] Expired session reuse rejected ::  expected HTTP 401 got 200: {"bookings":[{"id":"4d218c37-f66c-4f5a-8e2f-a7c80247b060","booking_number":"MGT-MXSS33KY-182893","status":"requested","fulfilment_mode":"branch_dropoff","requested_start":"2026-12-20T12:20:53.874Z","requested_end":null,"customer_id":"770276
+FAIL  [session] Idle session beyond the idle timeout rejected ::  expected HTTP 401 got 200: {"laundry":[{"id":"cf17a9cb-7d7c-48ea-b8cf-8b6c56c76670","status":"intake","measured_weight_kg":null,"intake_notes":"","care_instructions":"","order_id":"53042002-0acd-48a0-8885-7c69e4c23605","order_status":"accepted","order_number":"MGT-O-
+PASS  [session] Password change revokes other sessions
+PASS  [session] Login brute force is rate limited
+PASS  [session] Session cookie is HttpOnly and SameSite=Strict
+PASS  [session] Cross-origin state-changing request rejected
+FAIL  [audit] Failed login is audited without the password :: no failed-login audit
+FAIL  [audit] Logout is audited :: no logout audit
+FAIL  [audit] Access denial is audited with request correlation :: column "outcome" does not exist
+FAIL  [audit] Refund approval audit carries actor role, branch and correlation id :: column "actor_roles" does not exist
+FAIL  [audit] Role grants are audited by the database :: no role grant audit
+FAIL  [audit] Staff suspension is audited by the database :: no status audit
+PASS  [audit] Runtime role cannot UPDATE audit records
+PASS  [audit] Runtime role cannot DELETE audit records
+PASS  [audit] Runtime role cannot TRUNCATE audit records
+FAIL  [audit] Customer context cannot read audit records :: {"ok":true,"rowCount":1,"rows":[{"n":69}]}
+FAIL  [database-rls] RLS enabled on every customer, financial, staff and audit table :: RLS disabled on: bookings, quotes, branches, service_zones, service_categories, services, service_variants, branch_service_availability, service_zone_availability, service_capacity_slots, equipment_assets, equipment_assignments, service_readiness_checks, price_books, price_rules, customers, customer_addresses, cleaning_contracts, quote_revisions, quote_approvals, scope_change_requests, booking_events, service_orders, laundry_jobs, laundry_items, laundry_batches, laundry_batch_items, cleaning_jobs, cleaning_recurring_schedules, cleaning_checklist_templates, cleaning_checklist_items, cleaning_occurrences, cleaning_checklist_responses, quality_inspections, customer_reviews, fulfilment_legs, staff_profiles, staff_roles, staff_permissions, staff_role_permissions, staff_user_roles, teams, team_members, service_assignments, consumable_items, inventory_movements, invoices, refunds, complaints, rework_tasks, service_publication_events, service_category_events, service_readiness_events, audit_events, auth_users, auth_sessions, auth_password_reset_tokens, api_idempotency_keys, payments, payment_provider_events, service_order_events, support_tickets, support_messages, support_ticket_events, notifications
+PASS  [database-rls] mgt_app is not superuser, not BYPASSRLS, not table owner
+FAIL  [database-rls] No context (anonymous/unset) reads zero customer rows :: {"ok":true,"rowCount":1,"rows":[{"c":2,"b":5,"i":2}]}
+FAIL  [database-rls] Anonymous context reads public catalogue but no customers :: {"ok":true,"rowCount":1,"rows":[{"s":15,"c":2}]}
+FAIL  [database-rls] Customer A context sees only own bookings, invoices and payments :: {"ok":true,"rowCount":1,"rows":[{"ob":2,"oi":1,"op":1,"oc":1,"own":5}]}
+PASS  [database-rls] Customer B context cannot read A support messages or internal notes
+FAIL  [database-rls] Customer context cannot mark own invoice paid (UPDATE) :: invoice updated
+FAIL  [database-rls] Customer context cannot change invoice totals :: total changed
+FAIL  [database-rls] Customer context cannot insert a succeeded payment :: insert allowed
+FAIL  [database-rls] Customer context cannot insert a booking for another customer :: insert allowed
+FAIL  [database-rls] Customer context cannot reassign booking ownership :: reassigned
+FAIL  [database-rls] Customer context cannot modify another customer booking :: {"ok":true,"rowCount":1,"rows":[]}
+FAIL  [database-rls] Customer context cannot change protected booking columns on own booking :: price changed
+FAIL  [database-rls] Customer context cannot read staff, role or assignment tables :: {"ok":true,"rowCount":1,"rows":[{"s":15,"r":14,"a":1,"j":2}]}
+FAIL  [database-rls] Branch A staff context cannot see Branch B bookings, orders or invoices :: {"ok":true,"rowCount":1,"rows":[{"b":2,"o":1,"i":1,"own":3}]}
+FAIL  [database-rls] Branch A staff context cannot update a Branch B order :: {"ok":true,"rowCount":1,"rows":[]}
+FAIL  [database-rls] Branch A staff context cannot insert a leg into a Branch B order :: insert allowed
+FAIL  [database-rls] Unassigned staff (no branch) context sees no branch bookings :: {"ok":true,"rowCount":1,"rows":[{"n":5}]}
+PASS  [database-rls] Global finance officer context sees both branches (documented cross-branch access)
+FAIL  [database-rls] Staff context cannot rewrite a settled payment amount :: amount changed
+FAIL  [database-rls] Staff context cannot change invoice money columns after issue :: total changed
+FAIL  [database-rls] Database rejects a refund over the payment amount even from trusted context :: over-refund allowed
+PASS  [database-rls] Database rejects self-approval of a refund
+FAIL  [database-rls] Runtime role cannot grant itself roles (staff_user_roles INSERT) from API contexts :: role granted
+FAIL  [database-rls] Runtime role cannot modify the permission catalogue :: {"ok":true,"rowCount":1,"rows":[]}
+FAIL  [database-rls] Runtime role cannot DELETE business or financial rows :: invoices: {"ok":true,"rowCount":0,"rows":[]}
+FAIL  [database-rls] Identity context is transaction-local (no leakage across pooled connections) :: {"c":"","n":2}
+PASS  [database-rls] mgt_migrator is owner, not superuser and not BYPASSRLS (FORCE RLS intentionally off)
+FAIL  [rpc-functions] No routine is executable by PUBLIC :: mgt_prevent_readiness_check_delete,mgt_guard_service_order_family,mgt_guard_payment_transition,mgt_guard_typed_service_family,mgt_manage_booking_capacity,mgt_prevent_phase4_event_mutation,mgt_prevent_audit_mutation,mgt_guard_public_service_state,mgt_guard_booking_service,mgt_guard_public_quote_service,mgt_record_service_publication_event,mgt_record_service_category_event,mgt_sync_service_readiness,mgt_guard_status_transition,mgt_guard_initial_status,mgt_record_booking_status_event,mgt_prevent_support_history_mutation,mgt_guard_support_ticket_transition
+FAIL  [rpc-functions] Every routine pins search_path :: mgt_prevent_readiness_check_delete,mgt_guard_service_order_family,mgt_guard_payment_transition,mgt_guard_typed_service_family,mgt_manage_booking_capacity,mgt_prevent_phase4_event_mutation,mgt_prevent_audit_mutation,mgt_guard_public_service_state,mgt_guard_booking_service,mgt_guard_public_quote_service,mgt_record_service_publication_event,mgt_record_service_category_event,mgt_sync_service_readiness,mgt_guard_status_transition,mgt_guard_initial_status,mgt_record_booking_status_event,mgt_prevent_support_history_mutation,mgt_guard_support_ticket_transition
+PASS  [rpc-functions] SECURITY DEFINER routines are only the reviewed allow-list
+PASS  [rpc-functions] Direct invocation of a trigger routine is refused
+PASS  [rpc-functions] Direct invocation of the privileged capacity routine is refused
+FAIL  [rpc-functions] Customer context cannot change capacity slots directly :: slot changed
+PASS  [rpc-functions] Status-transition trigger cannot be bypassed by direct UPDATE
+FAIL  [workflow-regression] Laundry workflow end to end still works for authorised staff :: packaging expected HTTP 200 got 409: {"error":{"code":"request_error","message":"Invalid laundry workflow transition: packaging to packaging."}}
+PASS  [workflow-regression] Dispatch workflow still works for the assigned driver
+PASS  [workflow-regression] Customer quote request and support reply still work
+PASS  [workflow-regression] Reports and CSV export audit still work for authorised finance reporting
+PASS  [workflow-regression] Customer reschedule and cancel still work
+
+Phase 8 security suite P8SEC-MXSS32LP: 81 passed, 42 failed, 123 total

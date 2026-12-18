@@ -1,0 +1,1337 @@
+{
+  "captured_at": "2026-12-18T09:17:14.941Z",
+  "server_version": "17.12",
+  "roles": [
+    {
+      "rolname": "mgt_app",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolreplication": false,
+      "rolbypassrls": false,
+      "rolinherit": true,
+      "member_of": "{}"
+    },
+    {
+      "rolname": "mgt_bootstrap",
+      "rolsuper": true,
+      "rolcreatedb": true,
+      "rolcreaterole": true,
+      "rolreplication": true,
+      "rolbypassrls": true,
+      "rolinherit": true,
+      "member_of": "{}"
+    },
+    {
+      "rolname": "mgt_migrator",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolreplication": false,
+      "rolbypassrls": false,
+      "rolinherit": true,
+      "member_of": "{}"
+    }
+  ],
+  "tables": [
+    {
+      "table": "api_idempotency_keys",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "audit_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "auth_password_reset_tokens",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "auth_sessions",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "auth_users",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "booking_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "bookings",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "branch_service_availability",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "branches",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "cleaning_checklist_items",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "cleaning_checklist_responses",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "cleaning_checklist_templates",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "cleaning_contracts",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "cleaning_jobs",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "cleaning_occurrences",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "cleaning_recurring_schedules",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "complaints",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "consumable_items",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "customer_addresses",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "customer_reviews",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "customers",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "equipment_assets",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "equipment_assignments",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "fulfilment_legs",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "inventory_movements",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "invoices",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "laundry_batch_items",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "laundry_batches",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "laundry_items",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "laundry_jobs",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "notifications",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "payment_provider_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "payments",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "price_books",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "price_rules",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "quality_inspections",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "quote_approvals",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "quote_revisions",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "quotes",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "refunds",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "rework_tasks",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "schema_migrations",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": false,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "scope_change_requests",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_assignments",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_capacity_slots",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_categories",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_category_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_order_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_orders",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_publication_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_readiness_checks",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_readiness_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_variants",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_zone_availability",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "service_zones",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "services",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "staff_permissions",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "staff_profiles",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "staff_role_permissions",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "staff_roles",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "staff_user_roles",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "support_messages",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "support_ticket_events",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "support_tickets",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "system_metadata",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": false,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "team_members",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "teams",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": true,
+      "app_truncate": false,
+      "policies": 0
+    }
+  ],
+  "policies": [],
+  "routines": [
+    {
+      "name": "mgt_guard_booking_service",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_initial_status",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_payment_transition",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_public_quote_service",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_public_service_state",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_service_order_family",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_status_transition",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_support_ticket_transition",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_guard_typed_service_family",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_manage_booking_capacity",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_prevent_audit_mutation",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_prevent_phase4_event_mutation",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_prevent_readiness_check_delete",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_prevent_support_history_mutation",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_record_booking_status_event",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_record_service_category_event",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_record_service_publication_event",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    },
+    {
+      "name": "mgt_sync_service_readiness",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "",
+      "owner": "mgt_migrator",
+      "acl": "=X/mgt_migrator mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": true
+    }
+  ],
+  "triggers": [
+    {
+      "table": "audit_events",
+      "trigger": "audit_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_capacity_guard",
+      "function": "mgt_manage_booking_capacity",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_guard_public_service",
+      "function": "mgt_guard_booking_service",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_status_event",
+      "function": "mgt_record_booking_status_event",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_contracts",
+      "trigger": "cleaning_contracts_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_jobs",
+      "trigger": "cleaning_jobs_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_jobs",
+      "trigger": "cleaning_jobs_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_jobs",
+      "trigger": "cleaning_jobs_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_occurrences",
+      "trigger": "cleaning_occurrences_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_occurrences",
+      "trigger": "cleaning_occurrences_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_recurring_schedules",
+      "trigger": "cleaning_recurring_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "fulfilment_legs",
+      "trigger": "fulfilment_legs_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "fulfilment_legs",
+      "trigger": "fulfilment_legs_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "laundry_jobs",
+      "trigger": "laundry_jobs_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "laundry_jobs",
+      "trigger": "laundry_jobs_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "laundry_jobs",
+      "trigger": "laundry_jobs_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "payments",
+      "trigger": "payments_status_transition",
+      "function": "mgt_guard_payment_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "quotes",
+      "trigger": "quotes_guard_public_service",
+      "function": "mgt_guard_public_quote_service",
+      "enabled": "O"
+    },
+    {
+      "table": "service_categories",
+      "trigger": "service_categories_publication_audit",
+      "function": "mgt_record_service_category_event",
+      "enabled": "O"
+    },
+    {
+      "table": "service_category_events",
+      "trigger": "service_category_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "service_order_events",
+      "trigger": "service_order_events_immutable",
+      "function": "mgt_prevent_phase4_event_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "service_orders",
+      "trigger": "service_orders_family_guard",
+      "function": "mgt_guard_service_order_family",
+      "enabled": "O"
+    },
+    {
+      "table": "service_orders",
+      "trigger": "service_orders_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "service_orders",
+      "trigger": "service_orders_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "service_publication_events",
+      "trigger": "service_publication_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "service_readiness_checks",
+      "trigger": "service_readiness_checks_no_delete",
+      "function": "mgt_prevent_readiness_check_delete",
+      "enabled": "O"
+    },
+    {
+      "table": "service_readiness_checks",
+      "trigger": "service_readiness_sync",
+      "function": "mgt_sync_service_readiness",
+      "enabled": "O"
+    },
+    {
+      "table": "service_readiness_events",
+      "trigger": "service_readiness_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "services",
+      "trigger": "services_guard_public_state",
+      "function": "mgt_guard_public_service_state",
+      "enabled": "O"
+    },
+    {
+      "table": "services",
+      "trigger": "services_publication_audit",
+      "function": "mgt_record_service_publication_event",
+      "enabled": "O"
+    },
+    {
+      "table": "support_messages",
+      "trigger": "support_messages_immutable",
+      "function": "mgt_prevent_support_history_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "support_ticket_events",
+      "trigger": "support_ticket_events_immutable",
+      "function": "mgt_prevent_support_history_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "support_tickets",
+      "trigger": "support_ticket_status_guard",
+      "function": "mgt_guard_support_ticket_transition",
+      "enabled": "O"
+    }
+  ],
+  "views": [
+    {
+      "view": "public_service_catalogue",
+      "owner": "mgt_migrator",
+      "options": "",
+      "app_select": true
+    },
+    {
+      "view": "public_service_categories",
+      "owner": "mgt_migrator",
+      "options": "",
+      "app_select": true
+    }
+  ],
+  "ledger": [
+    {
+      "version": "0001_foundation_metadata.sql",
+      "checksum_sha256": "3880a6c6fa35540d0ab9aa1ab07aec6a3d822da6f077c32004dc417efe3aeb2c",
+      "applied_at": "2026-12-18T09:16:53.528Z"
+    },
+    {
+      "version": "0002_service_business_domain.sql",
+      "checksum_sha256": "08c3c194b2c32fd2d76a6bec7f07bffe7792f4102386c20af9a374aa2dbbb3e8",
+      "applied_at": "2026-12-18T09:16:53.534Z"
+    },
+    {
+      "version": "0003_authenticated_identity.sql",
+      "checksum_sha256": "a858382c73e8aa8fd9b21f19f521baab38471c42181cec55f291e6479e2ec5be",
+      "applied_at": "2026-12-18T09:16:53.720Z"
+    },
+    {
+      "version": "0004_relational_integrity.sql",
+      "checksum_sha256": "c4e5f9fdd50ec8e33bce05cccc0e409b680e78625d411652e331fb8e748ad824",
+      "applied_at": "2026-12-18T09:16:53.737Z"
+    },
+    {
+      "version": "0005_phase4_operational_contracts.sql",
+      "checksum_sha256": "cd917d5f55ee46f99aced28cd0f0a142c93b44e8a8e492b2ee1a6572fd3b08cb",
+      "applied_at": "2026-12-18T09:16:53.757Z"
+    },
+    {
+      "version": "0006_customer_portal.sql",
+      "checksum_sha256": "42825b963a1a46a02fa4fbdac1ccd87805e9e19e9d4b286974cf8958b515b5c8",
+      "applied_at": "2026-12-18T09:16:53.770Z"
+    }
+  ]
+}
