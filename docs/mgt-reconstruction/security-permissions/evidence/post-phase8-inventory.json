@@ -1,0 +1,3494 @@
+{
+  "captured_at": "2026-12-18T09:34:36.112Z",
+  "server_version": "17.12",
+  "roles": [
+    {
+      "rolname": "mgt_app",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolreplication": false,
+      "rolbypassrls": false,
+      "rolinherit": true,
+      "member_of": "{}"
+    },
+    {
+      "rolname": "mgt_bootstrap",
+      "rolsuper": true,
+      "rolcreatedb": true,
+      "rolcreaterole": true,
+      "rolreplication": true,
+      "rolbypassrls": true,
+      "rolinherit": true,
+      "member_of": "{}"
+    },
+    {
+      "rolname": "mgt_migrator",
+      "rolsuper": false,
+      "rolcreatedb": false,
+      "rolcreaterole": false,
+      "rolreplication": false,
+      "rolbypassrls": false,
+      "rolinherit": true,
+      "member_of": "{}"
+    }
+  ],
+  "tables": [
+    {
+      "table": "api_idempotency_keys",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 1
+    },
+    {
+      "table": "audit_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "auth_password_reset_tokens",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "auth_sessions",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "auth_users",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "booking_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "bookings",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 5
+    },
+    {
+      "table": "branch_service_availability",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "branches",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "cleaning_checklist_items",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "cleaning_checklist_responses",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "cleaning_checklist_templates",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "cleaning_contracts",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "cleaning_jobs",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "cleaning_occurrences",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "cleaning_recurring_schedules",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "complaints",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "consumable_items",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "customer_addresses",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 3
+    },
+    {
+      "table": "customer_reviews",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "customers",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 5
+    },
+    {
+      "table": "equipment_assets",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "equipment_assignments",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "fulfilment_legs",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 3
+    },
+    {
+      "table": "inventory_movements",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "invoices",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 5
+    },
+    {
+      "table": "laundry_batch_items",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "laundry_batches",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "laundry_items",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "laundry_jobs",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "notifications",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 7
+    },
+    {
+      "table": "payment_provider_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "payments",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 5
+    },
+    {
+      "table": "price_books",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "price_rules",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "quality_inspections",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "quote_approvals",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "quote_revisions",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 3
+    },
+    {
+      "table": "quotes",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 5
+    },
+    {
+      "table": "refunds",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 3
+    },
+    {
+      "table": "rework_tasks",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "schema_migrations",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": false,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "scope_change_requests",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "service_assignments",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "service_capacity_slots",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "service_categories",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "service_category_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "service_order_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 3
+    },
+    {
+      "table": "service_orders",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "service_publication_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "service_readiness_checks",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "service_readiness_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "service_variants",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "service_zone_availability",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "service_zones",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "services",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "staff_permissions",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "staff_profiles",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 3
+    },
+    {
+      "table": "staff_role_permissions",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "staff_roles",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "staff_user_roles",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "support_messages",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "support_ticket_events",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 4
+    },
+    {
+      "table": "support_tickets",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 5
+    },
+    {
+      "table": "system_metadata",
+      "owner": "mgt_migrator",
+      "rls": false,
+      "force_rls": false,
+      "app_select": false,
+      "app_insert": false,
+      "app_update": false,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 0
+    },
+    {
+      "table": "team_members",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    },
+    {
+      "table": "teams",
+      "owner": "mgt_migrator",
+      "rls": true,
+      "force_rls": false,
+      "app_select": true,
+      "app_insert": true,
+      "app_update": true,
+      "app_delete": false,
+      "app_truncate": false,
+      "policies": 2
+    }
+  ],
+  "policies": [
+    {
+      "table": "api_idempotency_keys",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "audit_events",
+      "policy": "p_append",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "(mgt_ctx() = ANY (ARRAY['customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))"
+    },
+    {
+      "table": "audit_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "auth_password_reset_tokens",
+      "policy": "p_auth",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'auth'::text)",
+      "with_check": "(mgt_ctx() = 'auth'::text)"
+    },
+    {
+      "table": "auth_password_reset_tokens",
+      "policy": "p_self_consume",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (user_id = mgt_ctx_user_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (user_id = mgt_ctx_user_id()))"
+    },
+    {
+      "table": "auth_password_reset_tokens",
+      "policy": "p_self_consume_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (user_id = mgt_ctx_user_id()))",
+      "with_check": null
+    },
+    {
+      "table": "auth_password_reset_tokens",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "auth_sessions",
+      "policy": "p_auth",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'auth'::text)",
+      "with_check": "(mgt_ctx() = 'auth'::text)"
+    },
+    {
+      "table": "auth_sessions",
+      "policy": "p_self",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = ANY (ARRAY['customer'::text, 'staff'::text])) AND (user_id = mgt_ctx_user_id()))",
+      "with_check": null
+    },
+    {
+      "table": "auth_sessions",
+      "policy": "p_self_revoke",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (user_id = mgt_ctx_user_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (user_id = mgt_ctx_user_id()))"
+    },
+    {
+      "table": "auth_sessions",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "auth_users",
+      "policy": "p_auth",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'auth'::text)",
+      "with_check": "(mgt_ctx() = 'auth'::text)"
+    },
+    {
+      "table": "auth_users",
+      "policy": "p_self",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = ANY (ARRAY['customer'::text, 'staff'::text])) AND (id = mgt_ctx_user_id()))",
+      "with_check": null
+    },
+    {
+      "table": "auth_users",
+      "policy": "p_self_password",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (id = mgt_ctx_user_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (id = mgt_ctx_user_id()))"
+    },
+    {
+      "table": "auth_users",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "booking_events",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE ((b.id = booking_events.booking_id) AND (b.customer_id = mgt_ctx_customer_id())))))",
+      "with_check": null
+    },
+    {
+      "table": "booking_events",
+      "policy": "p_customer_record",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE ((b.id = booking_events.booking_id) AND (b.customer_id = mgt_ctx_customer_id())))))"
+    },
+    {
+      "table": "booking_events",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE (b.id = booking_events.booking_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE (b.id = booking_events.booking_id))))"
+    },
+    {
+      "table": "booking_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "bookings",
+      "policy": "p_customer_change",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (status = ANY (ARRAY['requested'::text, 'assessment'::text, 'quote_issued'::text, 'awaiting_approval'::text, 'confirmed'::text, 'cancelled'::text, 'draft'::text])))"
+    },
+    {
+      "table": "bookings",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "bookings",
+      "policy": "p_customer_request",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (status = 'requested'::text) AND (booking_channel = 'public'::text) AND (created_by_staff_id IS NULL))"
+    },
+    {
+      "table": "bookings",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "mgt_staff_branch_visible(branch_id)",
+      "with_check": "mgt_staff_branch_visible(branch_id)"
+    },
+    {
+      "table": "bookings",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "branch_service_availability",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "branch_service_availability",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "branch_service_availability",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "branch_service_availability",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "branches",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "branches",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "branches",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "branches",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "cleaning_checklist_items",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "cleaning_checklist_items",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "cleaning_checklist_items",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "cleaning_checklist_items",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "cleaning_checklist_responses",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM cleaning_occurrences co\n  WHERE (co.id = cleaning_checklist_responses.occurrence_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM cleaning_occurrences co\n  WHERE (co.id = cleaning_checklist_responses.occurrence_id))))"
+    },
+    {
+      "table": "cleaning_checklist_responses",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "cleaning_checklist_templates",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "cleaning_checklist_templates",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "cleaning_checklist_templates",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "cleaning_checklist_templates",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "cleaning_contracts",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "cleaning_contracts",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "cleaning_jobs",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = cleaning_jobs.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = cleaning_jobs.service_order_id))))"
+    },
+    {
+      "table": "cleaning_jobs",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "cleaning_occurrences",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM cleaning_jobs j\n  WHERE (j.id = cleaning_occurrences.cleaning_job_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM cleaning_jobs j\n  WHERE (j.id = cleaning_occurrences.cleaning_job_id))))"
+    },
+    {
+      "table": "cleaning_occurrences",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "cleaning_recurring_schedules",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "cleaning_recurring_schedules",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "complaints",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = complaints.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = complaints.service_order_id))))"
+    },
+    {
+      "table": "complaints",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "consumable_items",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "consumable_items",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "customer_addresses",
+      "policy": "p_customer_own",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))"
+    },
+    {
+      "table": "customer_addresses",
+      "policy": "p_staff_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": null
+    },
+    {
+      "table": "customer_addresses",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "customer_reviews",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = customer_reviews.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = customer_reviews.service_order_id))))"
+    },
+    {
+      "table": "customer_reviews",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "customers",
+      "policy": "p_auth_register",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'auth'::text)",
+      "with_check": "(mgt_ctx() = 'auth'::text)"
+    },
+    {
+      "table": "customers",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "customers",
+      "policy": "p_customer_update_own",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (id = mgt_ctx_customer_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (id = mgt_ctx_customer_id()))"
+    },
+    {
+      "table": "customers",
+      "policy": "p_staff_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": null
+    },
+    {
+      "table": "customers",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "equipment_assets",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "equipment_assets",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "equipment_assignments",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = equipment_assignments.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = equipment_assignments.service_order_id))))"
+    },
+    {
+      "table": "equipment_assignments",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "fulfilment_legs",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE ((o.id = fulfilment_legs.service_order_id) AND (o.customer_id = mgt_ctx_customer_id())))))",
+      "with_check": null
+    },
+    {
+      "table": "fulfilment_legs",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_staff_branch_visible(branch_id) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = fulfilment_legs.service_order_id))))",
+      "with_check": "(mgt_staff_branch_visible(branch_id) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = fulfilment_legs.service_order_id))))"
+    },
+    {
+      "table": "fulfilment_legs",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "inventory_movements",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "inventory_movements",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "invoices",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": "false"
+    },
+    {
+      "table": "invoices",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "invoices",
+      "policy": "p_integration",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'integration'::text)",
+      "with_check": "(mgt_ctx() = 'integration'::text)"
+    },
+    {
+      "table": "invoices",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = invoices.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = invoices.service_order_id))))"
+    },
+    {
+      "table": "invoices",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "laundry_batch_items",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "laundry_batch_items",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "laundry_batches",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "laundry_batches",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "laundry_items",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM laundry_jobs j\n  WHERE (j.id = laundry_items.laundry_job_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM laundry_jobs j\n  WHERE (j.id = laundry_items.laundry_job_id))))"
+    },
+    {
+      "table": "laundry_items",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "laundry_jobs",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = laundry_jobs.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = laundry_jobs.service_order_id))))"
+    },
+    {
+      "table": "laundry_jobs",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "notifications",
+      "policy": "p_customer_enqueue",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (staff_id IS NULL))"
+    },
+    {
+      "table": "notifications",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "notifications",
+      "policy": "p_customer_read_state",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))"
+    },
+    {
+      "table": "notifications",
+      "policy": "p_staff_dispatch",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "mgt_ctx_staff_global()",
+      "with_check": "mgt_ctx_staff_global()"
+    },
+    {
+      "table": "notifications",
+      "policy": "p_staff_enqueue",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "(mgt_ctx() = ANY (ARRAY['staff'::text, 'integration'::text]))"
+    },
+    {
+      "table": "notifications",
+      "policy": "p_staff_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND ((staff_id = mgt_ctx_staff_id()) OR mgt_ctx_staff_global()))",
+      "with_check": null
+    },
+    {
+      "table": "notifications",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "payment_provider_events",
+      "policy": "p_integration",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'integration'::text)",
+      "with_check": "(mgt_ctx() = 'integration'::text)"
+    },
+    {
+      "table": "payment_provider_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "payments",
+      "policy": "p_customer_initiate",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (status = 'pending'::text) AND (provider_reference IS NULL))"
+    },
+    {
+      "table": "payments",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "payments",
+      "policy": "p_integration",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'integration'::text)",
+      "with_check": "(mgt_ctx() = 'integration'::text)"
+    },
+    {
+      "table": "payments",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = payments.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = payments.service_order_id))))"
+    },
+    {
+      "table": "payments",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "price_books",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "price_books",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "price_books",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "price_books",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "price_rules",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "price_rules",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "price_rules",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "price_rules",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "quality_inspections",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = quality_inspections.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = quality_inspections.service_order_id))))"
+    },
+    {
+      "table": "quality_inspections",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "quote_approvals",
+      "policy": "p_customer_decide",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (decision_channel = 'customer_portal'::text) AND (EXISTS ( SELECT 1\n   FROM quotes q\n  WHERE ((q.id = quote_approvals.quote_id) AND (q.customer_id = mgt_ctx_customer_id())))))"
+    },
+    {
+      "table": "quote_approvals",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (EXISTS ( SELECT 1\n   FROM quotes q\n  WHERE ((q.id = quote_approvals.quote_id) AND (q.customer_id = mgt_ctx_customer_id())))))",
+      "with_check": null
+    },
+    {
+      "table": "quote_approvals",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM quotes q\n  WHERE (q.id = quote_approvals.quote_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM quotes q\n  WHERE (q.id = quote_approvals.quote_id))))"
+    },
+    {
+      "table": "quote_approvals",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "quote_revisions",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (EXISTS ( SELECT 1\n   FROM quotes q\n  WHERE ((q.id = quote_revisions.quote_id) AND (q.customer_id = mgt_ctx_customer_id())))))",
+      "with_check": null
+    },
+    {
+      "table": "quote_revisions",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM quotes q\n  WHERE (q.id = quote_revisions.quote_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM quotes q\n  WHERE (q.id = quote_revisions.quote_id))))"
+    },
+    {
+      "table": "quote_revisions",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "quotes",
+      "policy": "p_customer_decide",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (status = ANY (ARRAY['approved'::text, 'declined'::text, 'draft'::text, 'awaiting_approval'::text])))"
+    },
+    {
+      "table": "quotes",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "quotes",
+      "policy": "p_customer_request",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (status = 'draft'::text) AND (total = (0)::numeric))"
+    },
+    {
+      "table": "quotes",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "mgt_staff_branch_visible(branch_id)",
+      "with_check": "mgt_staff_branch_visible(branch_id)"
+    },
+    {
+      "table": "quotes",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "refunds",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (EXISTS ( SELECT 1\n   FROM payments p\n  WHERE ((p.id = refunds.payment_id) AND (p.customer_id = mgt_ctx_customer_id())))))",
+      "with_check": null
+    },
+    {
+      "table": "refunds",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM payments p\n  WHERE (p.id = refunds.payment_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM payments p\n  WHERE (p.id = refunds.payment_id))))"
+    },
+    {
+      "table": "refunds",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "rework_tasks",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = rework_tasks.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = rework_tasks.service_order_id))))"
+    },
+    {
+      "table": "rework_tasks",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "scope_change_requests",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "scope_change_requests",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_assignments",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = service_assignments.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = service_assignments.service_order_id))))"
+    },
+    {
+      "table": "service_assignments",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_capacity_slots",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "service_capacity_slots",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "service_capacity_slots",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_capacity_slots",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_categories",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "service_categories",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "service_categories",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_categories",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_category_events",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_category_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_order_events",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE ((o.id = service_order_events.service_order_id) AND (o.customer_id = mgt_ctx_customer_id())))))",
+      "with_check": null
+    },
+    {
+      "table": "service_order_events",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = service_order_events.service_order_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM service_orders o\n  WHERE (o.id = service_order_events.service_order_id))))"
+    },
+    {
+      "table": "service_order_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_orders",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "service_orders",
+      "policy": "p_integration_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'integration'::text)",
+      "with_check": null
+    },
+    {
+      "table": "service_orders",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE (b.id = service_orders.booking_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE (b.id = service_orders.booking_id))))"
+    },
+    {
+      "table": "service_orders",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_publication_events",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_publication_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_readiness_checks",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_readiness_checks",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_readiness_events",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_readiness_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_variants",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "service_variants",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "service_variants",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_variants",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_zone_availability",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "service_zone_availability",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "service_zone_availability",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_zone_availability",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "service_zones",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "service_zones",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "service_zones",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "service_zones",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "services",
+      "policy": "p_customer_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'customer'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "services",
+      "policy": "p_reference_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['anonymous'::text, 'customer'::text, 'staff'::text, 'auth'::text, 'integration'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "services",
+      "policy": "p_staff_write",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "services",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "staff_permissions",
+      "policy": "p_staff_auth_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['staff'::text, 'auth'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "staff_permissions",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "staff_profiles",
+      "policy": "p_staff_auth_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['staff'::text, 'auth'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "staff_profiles",
+      "policy": "p_staff_lock",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "false"
+    },
+    {
+      "table": "staff_profiles",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "staff_role_permissions",
+      "policy": "p_staff_auth_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['staff'::text, 'auth'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "staff_role_permissions",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "staff_roles",
+      "policy": "p_staff_auth_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['staff'::text, 'auth'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "staff_roles",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "staff_user_roles",
+      "policy": "p_staff_auth_read",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = ANY (ARRAY['staff'::text, 'auth'::text]))",
+      "with_check": null
+    },
+    {
+      "table": "staff_user_roles",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "support_messages",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (is_internal = false))",
+      "with_check": null
+    },
+    {
+      "table": "support_messages",
+      "policy": "p_customer_post",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (author_type = 'customer'::text) AND (author_user_id = mgt_ctx_user_id()) AND (is_internal = false))"
+    },
+    {
+      "table": "support_messages",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM support_tickets t\n  WHERE (t.id = support_messages.ticket_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM support_tickets t\n  WHERE (t.id = support_messages.ticket_id))))"
+    },
+    {
+      "table": "support_messages",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "support_ticket_events",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "support_ticket_events",
+      "policy": "p_customer_record",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (actor_type = 'customer'::text) AND (actor_user_id = mgt_ctx_user_id()))"
+    },
+    {
+      "table": "support_ticket_events",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM support_tickets t\n  WHERE (t.id = support_ticket_events.ticket_id))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND (EXISTS ( SELECT 1\n   FROM support_tickets t\n  WHERE (t.id = support_ticket_events.ticket_id))))"
+    },
+    {
+      "table": "support_ticket_events",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "support_tickets",
+      "policy": "p_customer_change",
+      "cmd": "UPDATE",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (status = ANY (ARRAY['open'::text, 'in_progress'::text, 'awaiting_customer'::text, 'assigned'::text])))"
+    },
+    {
+      "table": "support_tickets",
+      "policy": "p_customer_open",
+      "cmd": "INSERT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": null,
+      "with_check": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()) AND (status = 'open'::text) AND (assigned_staff_id IS NULL))"
+    },
+    {
+      "table": "support_tickets",
+      "policy": "p_customer_own",
+      "cmd": "SELECT",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'customer'::text) AND (customer_id = mgt_ctx_customer_id()))",
+      "with_check": null
+    },
+    {
+      "table": "support_tickets",
+      "policy": "p_staff_branch",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "((mgt_ctx() = 'staff'::text) AND ((booking_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE (b.id = support_tickets.booking_id)))))",
+      "with_check": "((mgt_ctx() = 'staff'::text) AND ((booking_id IS NULL) OR (EXISTS ( SELECT 1\n   FROM bookings b\n  WHERE (b.id = support_tickets.booking_id)))))"
+    },
+    {
+      "table": "support_tickets",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "team_members",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "team_members",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    },
+    {
+      "table": "teams",
+      "policy": "p_staff_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'staff'::text)",
+      "with_check": "(mgt_ctx() = 'staff'::text)"
+    },
+    {
+      "table": "teams",
+      "policy": "p_system_all",
+      "cmd": "ALL",
+      "roles": "{mgt_app}",
+      "permissive": "PERMISSIVE",
+      "qual": "(mgt_ctx() = 'system'::text)",
+      "with_check": "(mgt_ctx() = 'system'::text)"
+    }
+  ],
+  "routines": [
+    {
+      "name": "mgt_audit_security_change",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_ctx",
+      "args": "",
+      "kind": "function",
+      "returns": "text",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_ctx_branch_ids",
+      "args": "",
+      "kind": "function",
+      "returns": "uuid[]",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_ctx_customer_id",
+      "args": "",
+      "kind": "function",
+      "returns": "uuid",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_ctx_staff_global",
+      "args": "",
+      "kind": "function",
+      "returns": "boolean",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_ctx_staff_id",
+      "args": "",
+      "kind": "function",
+      "returns": "uuid",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_ctx_user_id",
+      "args": "",
+      "kind": "function",
+      "returns": "uuid",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_ctx_uuid",
+      "args": "setting_name text",
+      "kind": "function",
+      "returns": "uuid",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_booking_service",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_context_columns",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_initial_status",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_invoice_integrity",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_payment_integrity",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_payment_transition",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_provider_event_integrity",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_public_quote_service",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_public_service_state",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_refund_integrity",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_service_order_family",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_status_transition",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_support_ticket_transition",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_guard_typed_service_family",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_manage_booking_capacity",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": true,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_prevent_audit_mutation",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_prevent_owner_reassignment",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_prevent_phase4_event_mutation",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_prevent_readiness_check_delete",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_prevent_support_history_mutation",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_record_booking_status_event",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_record_service_category_event",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_record_service_publication_event",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_staff_branch_visible",
+      "args": "target_branch uuid",
+      "kind": "function",
+      "returns": "boolean",
+      "security_definer": false,
+      "volatility": "s",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator mgt_app=X/mgt_migrator",
+      "app_execute": true,
+      "public_execute": false
+    },
+    {
+      "name": "mgt_sync_service_readiness",
+      "args": "",
+      "kind": "function",
+      "returns": "trigger",
+      "security_definer": false,
+      "volatility": "v",
+      "config": "search_path=pg_catalog, public",
+      "owner": "mgt_migrator",
+      "acl": "mgt_migrator=X/mgt_migrator",
+      "app_execute": false,
+      "public_execute": false
+    }
+  ],
+  "triggers": [
+    {
+      "table": "audit_events",
+      "trigger": "audit_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "auth_sessions",
+      "trigger": "zz_auth_sessions_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    },
+    {
+      "table": "auth_users",
+      "trigger": "auth_users_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "auth_users",
+      "trigger": "auth_users_security_audit",
+      "function": "mgt_audit_security_change",
+      "enabled": "O"
+    },
+    {
+      "table": "auth_users",
+      "trigger": "zz_auth_users_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_capacity_guard",
+      "function": "mgt_manage_booking_capacity",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_guard_public_service",
+      "function": "mgt_guard_booking_service",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_status_event",
+      "function": "mgt_record_booking_status_event",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "bookings_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "bookings",
+      "trigger": "zz_bookings_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_contracts",
+      "trigger": "cleaning_contracts_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_contracts",
+      "trigger": "cleaning_contracts_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_jobs",
+      "trigger": "cleaning_jobs_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_jobs",
+      "trigger": "cleaning_jobs_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_jobs",
+      "trigger": "cleaning_jobs_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_occurrences",
+      "trigger": "cleaning_occurrences_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_occurrences",
+      "trigger": "cleaning_occurrences_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_recurring_schedules",
+      "trigger": "cleaning_recurring_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "cleaning_recurring_schedules",
+      "trigger": "cleaning_recurring_schedules_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "complaints",
+      "trigger": "complaints_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "customer_addresses",
+      "trigger": "customer_addresses_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "customer_addresses",
+      "trigger": "zz_customer_addresses_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    },
+    {
+      "table": "customer_reviews",
+      "trigger": "customer_reviews_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "customers",
+      "trigger": "zz_customers_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    },
+    {
+      "table": "fulfilment_legs",
+      "trigger": "fulfilment_legs_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "fulfilment_legs",
+      "trigger": "fulfilment_legs_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "invoices",
+      "trigger": "invoices_integrity_guard",
+      "function": "mgt_guard_invoice_integrity",
+      "enabled": "O"
+    },
+    {
+      "table": "invoices",
+      "trigger": "invoices_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "laundry_jobs",
+      "trigger": "laundry_jobs_family_guard",
+      "function": "mgt_guard_typed_service_family",
+      "enabled": "O"
+    },
+    {
+      "table": "laundry_jobs",
+      "trigger": "laundry_jobs_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "laundry_jobs",
+      "trigger": "laundry_jobs_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "notifications",
+      "trigger": "notifications_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "notifications",
+      "trigger": "zz_notifications_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    },
+    {
+      "table": "payment_provider_events",
+      "trigger": "payment_provider_events_integrity_guard",
+      "function": "mgt_guard_provider_event_integrity",
+      "enabled": "O"
+    },
+    {
+      "table": "payments",
+      "trigger": "payments_integrity_guard",
+      "function": "mgt_guard_payment_integrity",
+      "enabled": "O"
+    },
+    {
+      "table": "payments",
+      "trigger": "payments_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "payments",
+      "trigger": "payments_status_transition",
+      "function": "mgt_guard_payment_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "quotes",
+      "trigger": "quotes_guard_public_service",
+      "function": "mgt_guard_public_quote_service",
+      "enabled": "O"
+    },
+    {
+      "table": "quotes",
+      "trigger": "quotes_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "quotes",
+      "trigger": "zz_quotes_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    },
+    {
+      "table": "refunds",
+      "trigger": "refunds_integrity_guard",
+      "function": "mgt_guard_refund_integrity",
+      "enabled": "O"
+    },
+    {
+      "table": "service_categories",
+      "trigger": "service_categories_publication_audit",
+      "function": "mgt_record_service_category_event",
+      "enabled": "O"
+    },
+    {
+      "table": "service_category_events",
+      "trigger": "service_category_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "service_order_events",
+      "trigger": "service_order_events_immutable",
+      "function": "mgt_prevent_phase4_event_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "service_orders",
+      "trigger": "service_orders_family_guard",
+      "function": "mgt_guard_service_order_family",
+      "enabled": "O"
+    },
+    {
+      "table": "service_orders",
+      "trigger": "service_orders_initial_status",
+      "function": "mgt_guard_initial_status",
+      "enabled": "O"
+    },
+    {
+      "table": "service_orders",
+      "trigger": "service_orders_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "service_orders",
+      "trigger": "service_orders_status_transition",
+      "function": "mgt_guard_status_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "service_publication_events",
+      "trigger": "service_publication_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "service_readiness_checks",
+      "trigger": "service_readiness_checks_no_delete",
+      "function": "mgt_prevent_readiness_check_delete",
+      "enabled": "O"
+    },
+    {
+      "table": "service_readiness_checks",
+      "trigger": "service_readiness_sync",
+      "function": "mgt_sync_service_readiness",
+      "enabled": "O"
+    },
+    {
+      "table": "service_readiness_events",
+      "trigger": "service_readiness_events_immutable",
+      "function": "mgt_prevent_audit_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "services",
+      "trigger": "services_guard_public_state",
+      "function": "mgt_guard_public_service_state",
+      "enabled": "O"
+    },
+    {
+      "table": "services",
+      "trigger": "services_publication_audit",
+      "function": "mgt_record_service_publication_event",
+      "enabled": "O"
+    },
+    {
+      "table": "staff_profiles",
+      "trigger": "staff_profiles_security_audit",
+      "function": "mgt_audit_security_change",
+      "enabled": "O"
+    },
+    {
+      "table": "staff_role_permissions",
+      "trigger": "staff_role_permissions_security_audit",
+      "function": "mgt_audit_security_change",
+      "enabled": "O"
+    },
+    {
+      "table": "staff_user_roles",
+      "trigger": "staff_user_roles_security_audit",
+      "function": "mgt_audit_security_change",
+      "enabled": "O"
+    },
+    {
+      "table": "support_messages",
+      "trigger": "support_messages_immutable",
+      "function": "mgt_prevent_support_history_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "support_ticket_events",
+      "trigger": "support_ticket_events_immutable",
+      "function": "mgt_prevent_support_history_mutation",
+      "enabled": "O"
+    },
+    {
+      "table": "support_tickets",
+      "trigger": "support_ticket_status_guard",
+      "function": "mgt_guard_support_ticket_transition",
+      "enabled": "O"
+    },
+    {
+      "table": "support_tickets",
+      "trigger": "support_tickets_owner_guard",
+      "function": "mgt_prevent_owner_reassignment",
+      "enabled": "O"
+    },
+    {
+      "table": "support_tickets",
+      "trigger": "zz_support_tickets_customer_columns",
+      "function": "mgt_guard_context_columns",
+      "enabled": "O"
+    }
+  ],
+  "views": [
+    {
+      "view": "public_service_catalogue",
+      "owner": "mgt_migrator",
+      "options": "",
+      "app_select": true
+    },
+    {
+      "view": "public_service_categories",
+      "owner": "mgt_migrator",
+      "options": "",
+      "app_select": true
+    }
+  ],
+  "ledger": [
+    {
+      "version": "0001_foundation_metadata.sql",
+      "checksum_sha256": "3880a6c6fa35540d0ab9aa1ab07aec6a3d822da6f077c32004dc417efe3aeb2c",
+      "applied_at": "2026-12-18T09:16:53.528Z"
+    },
+    {
+      "version": "0002_service_business_domain.sql",
+      "checksum_sha256": "08c3c194b2c32fd2d76a6bec7f07bffe7792f4102386c20af9a374aa2dbbb3e8",
+      "applied_at": "2026-12-18T09:16:53.534Z"
+    },
+    {
+      "version": "0003_authenticated_identity.sql",
+      "checksum_sha256": "a858382c73e8aa8fd9b21f19f521baab38471c42181cec55f291e6479e2ec5be",
+      "applied_at": "2026-12-18T09:16:53.720Z"
+    },
+    {
+      "version": "0004_relational_integrity.sql",
+      "checksum_sha256": "c4e5f9fdd50ec8e33bce05cccc0e409b680e78625d411652e331fb8e748ad824",
+      "applied_at": "2026-12-18T09:16:53.737Z"
+    },
+    {
+      "version": "0005_phase4_operational_contracts.sql",
+      "checksum_sha256": "cd917d5f55ee46f99aced28cd0f0a142c93b44e8a8e492b2ee1a6572fd3b08cb",
+      "applied_at": "2026-12-18T09:16:53.757Z"
+    },
+    {
+      "version": "0006_customer_portal.sql",
+      "checksum_sha256": "42825b963a1a46a02fa4fbdac1ccd87805e9e19e9d4b286974cf8958b515b5c8",
+      "applied_at": "2026-12-18T09:16:53.770Z"
+    },
+    {
+      "version": "0007_phase8_security_controls.sql",
+      "checksum_sha256": "aded58c3525ad9ac41a99e660bb253a283a918870fcbe0d4f6d22b46de6e99b2",
+      "applied_at": "2026-12-18T09:27:37.813Z"
+    }
+  ]
+}

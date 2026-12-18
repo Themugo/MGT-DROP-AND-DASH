@@ -26,7 +26,10 @@
     "verify:phase4": "node scripts/verify-phase4.mjs",
     "verify:phase5": "node scripts/verify-phase5.mjs",
     "verify:phase6": "node scripts/verify-phase6.mjs",
-    "verify:admin-operations": "node scripts/verify-admin-operations.mjs"
+    "verify:admin-operations": "node scripts/verify-admin-operations.mjs",
+    "verify:phase8": "node scripts/verify-phase8-security.mjs",
+    "test:security": "node tests/security/phase8-security.integration.mjs",
+    "security:inventory": "node scripts/security-db-inventory.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3",
