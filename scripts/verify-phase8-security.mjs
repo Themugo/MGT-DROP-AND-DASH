@@ -42,9 +42,12 @@ check('Historical migrations 0001-0006 unchanged from the Phase 8 baseline', () 
   for (const [file, prefix] of Object.entries(HISTORICAL)) assert(sha(`database/migrations/${file}`).startsWith(prefix), `${file} checksum changed`);
   return '6/6 checksums match';
 });
-check('Migration 0007 exists and is the only new migration', () => {
+// Phase 5 (website) added the additive migration 0008 after 0007; later migrations are allowed,
+// but 0007 must remain the seventh migration and the only Phase 8 migration.
+check('Migration 0007 exists in sequence and is the only Phase 8 migration', () => {
   const files = fs.readdirSync(path.join(root, 'database/migrations')).filter(f => f.endsWith('.sql')).sort();
-  assert(files.length === 7 && files[6] === '0007_phase8_security_controls.sql', `unexpected migration set: ${files.join(', ')}`);
+  assert(files.length >= 7 && files[6] === '0007_phase8_security_controls.sql', `unexpected migration set: ${files.join(', ')}`);
+  assert(files.filter(f => /phase8/i.test(f)).length === 1, `more than one Phase 8 migration: ${files.join(', ')}`);
 });
 const mig = read(MIG);
 const sqlOnly = mig.split('\n').filter(l => !l.trim().startsWith('--')).join('\n');

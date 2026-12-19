@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const server=read('server/index.mjs'),migration=read('database/migrations/0005_phase4_operational_contracts.sql'),pricing=read('server/lib/pricing.mjs'),app=read('src/App.tsx');
+// Phase 5 (website) moved the customer booking form into src/public/BookingFlow.tsx; the UI checks read both.
+const bookingUi=app+(fs.existsSync(path.join(root,'src/public/BookingFlow.tsx'))?read('src/public/BookingFlow.tsx'):'');
 const checks=[];const test=(name,condition)=>checks.push({name,pass:Boolean(condition)});
 test('Phase 4 uses canonical booking table and existing order conversion',server.includes('INSERT INTO public.bookings')&&server.includes('INSERT INTO public.service_orders'));
 test('Booking submissions support customer-scoped idempotency',migration.includes('bookings_customer_idempotency_uq')&&server.includes('idempotency_key'));
@@ -12,7 +14,7 @@ test('Booking confirmation requires authoritative price',server.includes('An app
 test('Server-side pricing reads active effective price rules',server.includes('FROM public.price_rules r JOIN public.price_books b')&&server.includes("b.status='active'"));
 test('Decimal-safe pricing uses integer cents',pricing.includes('BigInt')&&pricing.includes('calculateLinePrice'));
 test('Public price preview endpoint exists',server.includes('/api/customer/pricing/preview'));
-test('Booking UI requires current server price preview',app.includes('Calculate price')&&app.includes('pricingPreview'));
+test('Booking UI requires current server price preview',bookingUi.includes('/api/customer/pricing/preview')&&(bookingUi.includes('Calculate price')||bookingUi.includes('Calculate estimate'))&&(bookingUi.includes('pricingPreview')||bookingUi.includes('estimate')));
 test('Quote approval can be converted into canonical booking',server.includes("q.status='approved'")&&app.includes('bookApprovedQuote'));
 test('Capacity rescheduling has an atomic reservation transfer function',migration.includes('Replacement capacity slot is full or unavailable')&&server.includes('/reschedule')&&server.includes('ORDER BY id FOR UPDATE'));
 test('Existing capacity trigger remains the canonical reservation mechanism',migration.includes('CREATE OR REPLACE FUNCTION public.mgt_manage_booking_capacity()'));

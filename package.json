@@ -29,7 +29,11 @@
     "verify:admin-operations": "node scripts/verify-admin-operations.mjs",
     "verify:phase8": "node scripts/verify-phase8-security.mjs",
     "test:security": "node tests/security/phase8-security.integration.mjs",
-    "security:inventory": "node scripts/security-db-inventory.mjs"
+    "security:inventory": "node scripts/security-db-inventory.mjs",
+    "verify:phase5-website": "node scripts/verify-phase5-website.mjs",
+    "test:website:seed": "node tests/phase5/seed-public-catalogue.mjs",
+    "test:website": "node tests/phase5/public-website.integration.mjs",
+    "test:website:browser": "node tests/phase5/website-browser.e2e.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3",

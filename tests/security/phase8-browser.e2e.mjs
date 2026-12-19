@@ -60,8 +60,11 @@ const inPageFetch = (page, path, method = 'GET') => page.evaluate(async ([p, m])
   const r = await fetch(p, { method: m, credentials: 'same-origin', headers: m === 'GET' ? {} : { 'content-type': 'application/json' }, body: m === 'GET' ? undefined : '{}' });
   const body = await r.json().catch(() => ({})); return { status: r.status, body };
 }, [path, method]);
+// Phase 5 (website) note: "Sign in" and "My account" are now links in the site header and the sign-in
+// form lives at /sign-in. Selectors were updated; every security assertion is unchanged.
+const signInOrAccount = (page, name) => page.locator('header').getByRole('link', { name, exact: true });
 async function signIn(page, email) {
-  await page.goto(`${WEB}/`); await page.getByRole('button', { name: 'Sign in' }).first().click();
+  await page.goto(`${WEB}/`); await signInOrAccount(page, 'Sign in').first().click();
   const form = page.locator('#signin form');
   await form.locator('input[type="email"]').fill(email); await form.locator('input[type="password"]').fill(PASSWORD);
   await form.getByRole('button', { name: 'Sign in' }).click();
@@ -71,10 +74,12 @@ async function signIn(page, email) {
 await check('Anonymous visitor opening /account gets the public site, not the portal', async () => {
   const ctx = await browser.newContext(); const page = await ctx.newPage();
   await page.goto(`${WEB}/account`); await page.waitForLoadState('networkidle');
-  expect(new URL(page.url()).pathname === '/', `still on ${page.url()}`);
-  expect(await page.getByRole('button', { name: 'My account' }).count() === 0, 'portal navigation shown to anonymous visitor');
+  // Phase 5: /account now shows the public sign-in page to anonymous visitors (previously a redirect to /).
+  expect(await page.getByRole('heading', { name: 'Sign in to continue' }).isVisible(), `no sign-in page on ${page.url()}`);
+  expect(await page.locator('.mgt-portal, .mgt-customer-portal').count() === 0, 'customer portal rendered for anonymous visitor');
+  expect(await signInOrAccount(page, 'My account').count() === 0 && await page.getByRole('button', { name: 'Sign out' }).count() === 0, 'portal navigation shown to anonymous visitor');
   const api = await inPageFetch(page, '/api/customer/profile'); expect(api.status === 401, `API returned ${api.status}`);
-  await shot(page, '01-anonymous-account'); await ctx.close(); return 'redirected to /, API 401';
+  await shot(page, '01-anonymous-account'); await ctx.close(); return 'public sign-in page, no portal, API 401';
 });
 
 await check('Customer sees no staff navigation and staff APIs refuse the customer session', async () => {
@@ -88,14 +93,16 @@ await check('Customer sees no staff navigation and staff APIs refuse the custome
   const fin = await inPageFetch(page, '/api/admin/finance'); expect(fin.status === 403, `finance ${fin.status}`);
   const appr = await inPageFetch(page, `/api/admin/refunds/${refund.rows[0].id}/approve`, 'POST'); expect(appr.status === 403, `approve ${appr.status}`);
   const book = await inPageFetch(page, '/api/admin/bookings'); expect(book.status === 403, `bookings ${book.status}`);
-  await page.locator('nav').getByRole('button', { name: 'My account' }).first().click(); await page.waitForLoadState('networkidle');
+  await signInOrAccount(page, 'My account').first().click(); await page.waitForLoadState('networkidle');
   await shot(page, '02-customer-portal');
   // Revoke the session server-side, then use the portal: the UI must drop the protected view.
   await admin.query(`UPDATE public.auth_sessions SET revoked_at=now() WHERE user_id=(SELECT id FROM public.auth_users WHERE email=$1) AND revoked_at IS NULL`, [customerEmail]);
-  await page.locator('nav').getByRole('button', { name: 'My account' }).first().click();
+  // In-app navigation (no reload): leave the portal, then open it again so it reloads its data.
+  await page.locator('header').getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForURL(`${WEB}/`);
+  await signInOrAccount(page, 'My account').first().click();
   await page.getByText('Your session has ended. Please sign in again to continue.').waitFor({ timeout: 10000 });
   expect(await page.getByRole('button', { name: 'Sign out' }).count() === 0, 'still shown as signed in');
-  expect(await page.getByRole('button', { name: 'My account' }).count() === 0, 'portal navigation still shown');
+  expect(await signInOrAccount(page, 'My account').count() === 0, 'portal navigation still shown');
   await shot(page, '03-customer-session-revoked'); await ctx.close();
   return 'nav hidden; finance/bookings/approve 403; revoked session cleared the portal';
 });
@@ -134,7 +141,7 @@ await check('Finance officer cannot approve their own refund request (maker-chec
   await admin.query(`UPDATE public.auth_sessions SET last_seen_at=now()-interval '13 hours' WHERE user_id=(SELECT id FROM public.auth_users WHERE email=$1) AND revoked_at IS NULL`, [fin.email]);
   await page.reload(); await page.waitForLoadState('networkidle');
   expect(await page.getByRole('button', { name: 'Operations' }).count() === 0, 'idle session still shows Operations');
-  expect(await page.getByRole('button', { name: 'Sign in' }).count() > 0, 'sign-in not offered after idle timeout');
+  expect(await signInOrAccount(page, 'Sign in').count() > 0, 'sign-in not offered after idle timeout');
   await shot(page, '06-finance-idle-timeout'); await ctx.close();
   return `UI refusal: "${text.replace('×', '').trim().slice(0, 90)}"; refund unchanged; idle session signed out`;
 });
