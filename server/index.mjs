@@ -635,7 +635,11 @@ async function routes(req, res, url, path, method, body, actor) {
         (SELECT count(*)::int FROM public.quotes WHERE customer_id=$1 AND status IN ('draft','issued','awaiting_approval')) AS pending_quotes,
         (SELECT count(*)::int FROM public.quotes WHERE customer_id=$1 AND status='awaiting_approval') AS quotes_awaiting_decision,
         (SELECT count(*)::int FROM public.bookings WHERE customer_id=$1 AND status IN ('fulfilled','closed')) AS completed_services,
-        (SELECT count(*)::int FROM public.service_orders WHERE customer_id=$1 AND status IN ('scheduled','in_progress','quality_check','ready','rework','on_hold')) AS services_in_progress,
+        (SELECT count(*)::int FROM public.service_orders o WHERE o.customer_id=$1 AND (o.status IN ('scheduled','in_progress','quality_check','ready','rework','on_hold')
+          -- Operations move the laundry or cleaning job before the order, so an order still marked
+          -- 'accepted' counts as in progress once its job has recorded real work.
+          OR (o.status='accepted' AND (SELECT e.to_status FROM public.service_progress_events e WHERE e.service_order_id=o.id AND e.source IN ('laundry_job','cleaning_job') ORDER BY e.created_at DESC LIMIT 1)
+            IN ('inspection','awaiting_approval','sorting','washing','treatment','drying','finishing','quality_check','rework','packaging','ready','in_progress')))) AS services_in_progress,
         (SELECT count(*)::int FROM public.bookings WHERE customer_id=$1 AND status='confirmed' AND requested_start>=now()) AS upcoming_services,
         (SELECT count(*)::int FROM public.notifications WHERE customer_id=$1 AND channel='in_app' AND read_at IS NULL) AS unread_notifications,
         (SELECT count(*)::int FROM public.support_tickets WHERE customer_id=$1 AND status NOT IN ('resolved','closed')) AS open_support_requests,
@@ -1155,7 +1159,7 @@ async function routes(req, res, url, path, method, body, actor) {
       if(invoiceId){const own=await client.query(`SELECT i.id,i.service_order_id,o.booking_id FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id AND o.customer_id=i.customer_id WHERE i.id=$1 AND i.customer_id=$2`,[invoiceId,actor.customer_id]);if(!own.rowCount)throw new HttpError(404,'Related invoice not found.');if(orderId&&own.rows[0].service_order_id!==orderId)throw new HttpError(400,'The selected invoice does not belong to the selected order.');if(bookingId&&own.rows[0].booking_id!==bookingId)throw new HttpError(400,'The selected invoice does not belong to the selected booking.');orderId=own.rows[0].service_order_id;bookingId=own.rows[0].booking_id;}
       const number=`MGT-SUP-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
       const t=await client.query(`INSERT INTO public.support_tickets(ticket_number,customer_id,booking_id,service_order_id,invoice_id,category,subject)
-        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,ticket_number,category,subject,status,priority,created_at,updated_at`,[number,actor.customer_id,bookingId,orderId,invoiceId,category,subject]);
+        VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,ticket_number,category,subject,status,request_type,created_at,updated_at`,[number,actor.customer_id,bookingId,orderId,invoiceId,category,subject]);
       await client.query(`INSERT INTO public.support_messages(ticket_id,customer_id,author_type,author_user_id,body) VALUES($1,$2,'customer',$3,$4)`,[t.rows[0].id,actor.customer_id,actor.id,message]);
       await client.query(`INSERT INTO public.support_ticket_events(ticket_id,customer_id,from_status,to_status,actor_type,actor_user_id,reason) VALUES($1,$2,NULL,'open','customer',$3,'Customer created support request')`,[t.rows[0].id,actor.customer_id,actor.id]);
       await audit(client,actor,'support.ticket.created','support_ticket',t.rows[0].id,null,t.rows[0]);

@@ -413,7 +413,7 @@ await check('Customer cannot mark invoices paid, change totals or payment record
 // ================================================================ E. support, complaints, rework
 group('support');
 await check('Support ticket with new categories; customer never sees internal priority', async () => {
-  const r = await must(await C.A.post('/api/customer/support', { category: 'quotation', subject: 'Question about my quote', message: 'Can you explain the fees?' }), 201); fx.ticketA = r.ticket;
+  const r = await must(await C.A.post('/api/customer/support', { category: 'quotation', subject: 'Question about my quote', message: 'Can you explain the fees?' }), 201); fx.ticketA = r.ticket; expect(!('priority' in r.ticket), 'priority exposed on create');
   const list = await must(await C.A.get('/api/customer/support'), 200); expect(list.tickets.some(t => t.id === fx.ticketA.id) && !('priority' in list.tickets[0]), 'priority exposed');
   expectStatus(await C.A.post('/api/customer/support', { category: 'complaint', subject: 'abc', message: 'x' }), 400, 'complaint via generic');
   return fx.ticketA.ticket_number;
