@@ -1,17 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import PublicWebsite from './PublicWebsite';
 import CustomerPortal from './CustomerPortal';
 import CustomerSupportInbox from './CustomerSupportInbox';
 import AdminOperationsPortal from './AdminOperationsPortal';
+import ServicePublicContentEditor from './ServicePublicContentEditor';
 import { apiRequest, SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './lib/http';
+import { parseRoute } from './public/routes';
+import type { PublicRoute } from './public/routes';
+import type { PublicService, PublicZone } from './public/catalogue';
+import { servicePath } from './public/catalogue';
+import { Link, NavContext, SiteFooter, SiteHeader } from './public/SiteChrome';
+import { AuthPanel } from './public/AuthPanel';
+import type { SessionUser } from './public/AuthPanel';
+import { HomePage } from './public/HomePage';
+import { CataloguePage, PricingPage, ServiceDetailPage, ServiceUnavailablePage } from './public/CataloguePages';
+import { AboutPage, ContactPage, HowItWorksPage, LegalPage, NotFoundPage } from './public/InfoPages';
+import { BookingFlow, ServicePicker } from './public/BookingFlow';
+import { ServiceImage } from './public/Illustrations';
+import { applyPageMeta, ORGANIZATION } from './public/seo';
 
-type User = { id: string; email: string; account_type: 'customer' | 'staff'; display_name?: string; roles?: string[]; permissions?: string[]; global_permissions?: string[]; session_idle_minutes?: number };
+type User = SessionUser;
 type Service = {
   id: string; code: string; name: string; description: string; service_family: 'laundry' | 'cleaning';
   customer_segment: string; pricing_basis: string[]; implementation_status: string; readiness_status: string;
   public_visible: boolean; quote_request_enabled: boolean; bookable: boolean; paused: boolean;
   version: number; category_name: string; fulfilment_modes: string[];
+  public_content?: Parameters<typeof ServicePublicContentEditor>[0]['service']['public_content']; public_price_visible?: boolean;
   readiness_checks: { id: string; code: string; label: string; required: boolean; status: string; notes: string }[];
 };
 type Branch = { id: string; code: string; name: string; is_active: boolean; address: Record<string, string> };
@@ -22,20 +36,23 @@ type PriceBook = {id:string;code:string;name:string;currency:string;status:strin
 type PriceRule = {id:string;price_book_id:string;service_id:string;service_code:string;service_name:string;book_code:string;pricing_basis:string;unit_label:string;unit_rate:string|null;is_active:boolean;book_status:string};
 type CapacitySlot = {id:string;service_id:string;service_name?:string;branch_id:string|null;branch_name?:string;fulfilment_mode:string;starts_at:string;ends_at:string;capacity:number;reserved:number;remaining?:number;status?:string};
 type Quote = {id:string;quote_number:string;status:string;current_revision:number;subtotal:string;fees:string;tax:string;total:string;currency:string;requested_fulfilment_mode:string;service_name:string;service_family:string;customer_name?:string;service_id?:string;branch_id?:string|null;address_id?:string|null;request_scope?:Record<string,unknown>};
-type Page = 'home'|'services'|'pricing'|'how'|'contact'|'service-detail'|'admin'|'branches'|'customer'|'operations';
-const slugify = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const pageFromLocation = (): Page => { const path=window.location.pathname; if(path==='/services')return 'services'; if(path.startsWith('/services/'))return 'service-detail'; if(path==='/pricing')return 'pricing'; if(path==='/how-it-works')return 'how'; if(path==='/contact')return 'contact'; if(path==='/account')return 'customer'; return 'home'; };
-const serviceSlugFromLocation = () => decodeURIComponent(window.location.pathname.split('/')[2] || '');
-const isPublicRoute = (page: Page) => ['home','services','pricing','how','contact','service-detail'].includes(page);
+// 'public' renders the route-driven public website (including /account for customers); the staff
+// workspaces are not URL-addressable, as before Phase 5.
+type Page = 'public'|'admin'|'branches'|'operations';
 
 const api = apiRequest;
 const fmt = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 const statusClass = (value: string) => ['ready','verified','completed','active','passed'].includes(value) ? 'good' : ['failed','blocked','paused','suspended'].includes(value) ? 'bad' : 'pending';
+const isAdmin = (u: User | null) => !!u?.roles?.some(r => ['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r));
+const currentRoute = () => parseRoute(window.location.pathname, window.location.search);
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [identityLoaded, setIdentityLoaded] = useState(false);
   const [services, setServices] = useState<Service[]>([]);
-  const [publicServices, setPublicServices] = useState<Service[]>([]);
+  const [publicServices, setPublicServices] = useState<PublicService[]>([]);
+  const [publicLoaded, setPublicLoaded] = useState(false);
+  const [publicZones, setPublicZones] = useState<PublicZone[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchAvailability, setBranchAvailability] = useState<BranchAvailability[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
@@ -45,70 +62,43 @@ export default function App() {
   const [newPriceBook, setNewPriceBook] = useState({code:'',name:'',customer_segment:'both'});
   const [newPriceRule, setNewPriceRule] = useState({price_book_id:'',service_id:'',pricing_basis:'per_kg',unit_label:'kg',unit_rate:''});
   const [newZone, setNewZone] = useState({code:'',name:''});
-  const [availableBranches, setAvailableBranches] = useState<Branch[]>([]);
-  const [selectedBranch, setSelectedBranch] = useState('');
   const [staffQuotes, setStaffQuotes] = useState<Quote[]>([]);
   const [capacitySlots, setCapacitySlots] = useState<CapacitySlot[]>([]);
-  const [availableSlots, setAvailableSlots] = useState<CapacitySlot[]>([]);
-  const [selectedSlot, setSelectedSlot] = useState('');
   const [newSlot, setNewSlot] = useState({service_id:'',branch_id:'',fulfilment_mode:'branch_dropoff',starts_at:'',ends_at:'',capacity:'1'});
   const [quoteAmounts, setQuoteAmounts] = useState<Record<string,{subtotal:string;fees:string;tax:string;total:string;reason:string}>>({});
-  const [page, setPage] = useState<Page>(pageFromLocation);
-  const [detailSlug, setDetailSlug] = useState(serviceSlugFromLocation);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [route, setRoute] = useState<PublicRoute>(currentRoute);
+  const [page, setPage] = useState<Page>('public');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [authMode, setAuthMode] = useState<'login'|'register'>('login');
-  const [auth, setAuth] = useState({ email: '', password: '', display_name: '', phone: '' });
   const [reason, setReason] = useState('Operational readiness reviewed by authorised administrator.');
   const [verificationEvidence, setVerificationEvidence] = useState('');
   const [readinessEvidence, setReadinessEvidence] = useState('');
   const [independentVerification, setIndependentVerification] = useState(false);
   const [newBranch, setNewBranch] = useState({ code: '', name: '' });
-  const [selectedService, setSelectedService] = useState('');
-  const [fulfilment, setFulfilment] = useState('branch_dropoff');
-  const [selectedAddress, setSelectedAddress] = useState('');
-  const [customerAddresses, setCustomerAddresses] = useState<{id:string;label:string;address:Record<string,string>}[]>([]);
-  const [bookingNote, setBookingNote] = useState('');
-  const [cleaningSegment, setCleaningSegment] = useState('');
-  const [pricingBasis, setPricingBasis] = useState('');
-  const [pricingQuantity, setPricingQuantity] = useState('1');
-  const [pricingPreview, setPricingPreview] = useState<{service_id:string;basis:string;quantity:string;branch_id:string;segment:string;total:string;currency:string}|null>(null);
-  const [requestIntent, setRequestIntent] = useState<'booking'|'quote'|null>(null);
   const [customerRefreshVersion,setCustomerRefreshVersion]=useState(0);
 
-  const navigatePublic = (path: string, nextPage: Page, slug = '') => {
-    window.history.pushState({}, '', path);
-    setPage(nextPage); setDetailSlug(slug); setMobileMenuOpen(false); setError('');
-    if (['services','home','pricing','service-detail'].includes(nextPage)) loadPublic().catch(e => setError(e.message));
-  };
-  const openService = (service: Pick<Service, 'id'|'code'|'pricing_basis'>) => {
-    const slug = slugify(service.code);
-    setSelectedService(service.id);
-    setPricingBasis(service.pricing_basis.find(x => !['site_quote','hybrid','recurring_package'].includes(x)) || '');
-    navigatePublic(`/services/${slug}`, 'service-detail', slug);
-  };
-  const startServiceRequest = (service: Pick<Service, 'id'|'pricing_basis'>, intent: 'booking'|'quote') => {
-    setSelectedService(service.id);
-    setPricingBasis(service.pricing_basis.find(x => !['site_quote','hybrid','recurring_package'].includes(x)) || '');
-    setPricingPreview(null); setRequestIntent(intent);
-    if (user?.account_type === 'customer') { window.history.pushState({}, '', '/account'); setPage('customer'); return; }
-    if (user?.account_type === 'staff') { setError('Service requests must be submitted from a customer account.'); return; }
-    setAuthMode('register'); navigatePublic('/#signin', 'home');
-  };
+  // ------------------------------------------------------------ navigation (History API)
+  const navigate = useCallback((path: string, options: { replace?: boolean } = {}) => {
+    const url = new URL(path, window.location.origin);
+    if (url.origin !== window.location.origin) { window.location.assign(path); return; }
+    const target = `${url.pathname}${url.search}${url.hash}`;
+    if (options.replace) window.history.replaceState({}, '', target); else window.history.pushState({}, '', target);
+    setRoute(parseRoute(url.pathname, url.search)); setPage('public'); setError(''); setNotice('');
+    if (!url.hash) window.scrollTo({ top: 0 });
+  }, []);
   useEffect(() => {
-    const onPopState = () => { setPage(pageFromLocation()); setDetailSlug(serviceSlugFromLocation()); setMobileMenuOpen(false); };
+    const onPopState = () => { setRoute(currentRoute()); setPage('public'); };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const loadPublic = useCallback(async () => {
     const [data, zoneData] = await Promise.all([
-      api<{services: Service[]}>('/api/public/services'),
-      api<{zones: Zone[]}>('/api/public/zones'),
+      api<{services: PublicService[]}>('/api/public/services'),
+      api<{zones: PublicZone[]}>('/api/public/zones'),
     ]);
-    setPublicServices(data.services); setZones(zoneData.zones);
+    setPublicServices(data.services); setPublicZones(zoneData.zones); setPublicLoaded(true);
   }, []);
   const loadAdmin = useCallback(async () => {
     const [s,b,z,p,q,capacity] = await Promise.all([
@@ -133,88 +123,22 @@ export default function App() {
     setBranchAvailability(branchData.flat()); setZoneAvailability(zoneData.flat());
     setPriceBooks(p.price_books); setPriceRules(p.price_rules); setStaffQuotes(q.quotes); setCapacitySlots(capacity.slots);
   }, []);
-  const loadCustomer = useCallback(async () => {
-    const a=await api<{addresses: {id:string;label:string;address:Record<string,string>}[]}>('/api/customer/addresses');
-    setCustomerAddresses(a.addresses);
-    if (!selectedAddress && a.addresses[0]) setSelectedAddress(a.addresses[0].id);
-  }, [selectedAddress]);
+
+  const openWorkspace = useCallback((signedIn: User) => {
+    if (isAdmin(signedIn)) { setPage('admin'); loadAdmin().catch(e => setError(e.message)); } else setPage('operations');
+  }, [loadAdmin]);
+
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      api<{user:User|null}>('/api/auth/me'),
-      api<{services:Service[]}>('/api/public/services'),
-      api<{zones:Zone[]}>('/api/public/zones'),
-    ]).then(([identity,catalogue,zoneData]) => {
+    loadPublic().catch(e => { if (alive) { setPublicLoaded(true); setError(e.message); } });
+    api<{user:User|null}>('/api/auth/me').then(identity => {
       if (!alive) return;
-      setUser(identity.user); setPublicServices(catalogue.services); setZones(zoneData.zones);
-      if (!identity.user && page === 'customer') { window.history.replaceState({}, '', '/'); setPage('home'); }
-      if (identity.user?.account_type === 'staff') {
-        if (page === 'home' || page === 'customer') setPage(identity.user.roles?.some(r => ['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r)) ? 'admin' : 'operations');
-        if (identity.user.roles?.some(r => ['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))) {
-          loadAdmin().catch(e => setError(e.message));
-        } else {
-          if (page === 'home') setPage('operations');
-        }
-      } else if (identity.user?.account_type === 'customer') {
-        if (page === 'home') setPage('customer'); loadCustomer().catch(e => setError(e.message));
-      }
-    }).catch(e => setError(e.message));
+      setUser(identity.user); setIdentityLoaded(true);
+      const r = currentRoute();
+      if (identity.user?.account_type === 'staff' && (r.page === 'home' || r.page === 'account')) openWorkspace(identity.user);
+    }).catch(e => { if (alive) { setIdentityLoaded(true); setError(e.message); } });
     return () => { alive = false; };
-  }, [loadAdmin, loadCustomer]);
-
-  useEffect(() => {
-    if (page === 'customer' && requestIntent) {
-      const target = requestIntent === 'quote' ? 'quote-request' : 'booking-request';
-      requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-      setRequestIntent(null);
-    }
-  }, [page, requestIntent]);
-
-  useEffect(() => {
-    if (page === 'service-detail' && detailSlug) {
-      const match = publicServices.find(service => slugify(service.code) === detailSlug);
-      if (match) setSelectedService(match.id);
-    }
-  }, [page, detailSlug, publicServices]);
-
-  useEffect(() => {
-    if (isPublicRoute(page)) {
-      const service = page === 'service-detail' ? publicServices.find(item => slugify(item.code) === detailSlug) : undefined;
-      const pageTitle = service ? `${service.name} | MGT Drop & Dash` : page === 'home' ? 'MGT Drop & Dash Laundry | Laundry & Cleaning Services' : `${page === 'how' ? 'How it works' : page === 'contact' ? 'Contact' : page === 'pricing' ? 'Pricing' : 'Services'} | MGT Drop & Dash`;
-      document.title = pageTitle;
-      const description = service?.description || (page === 'pricing' ? 'Understand how MGT service pricing is calculated from approved rates and quotations.' : page === 'services' ? 'Explore MGT laundry, residential cleaning and commercial cleaning services.' : page === 'how' ? 'See how to choose a service, submit requirements, review pricing and track your MGT request.' : page === 'contact' ? 'Contact MGT Drop & Dash about laundry and cleaning service requirements.' : 'Laundry, residential cleaning and commercial cleaning services from MGT Drop & Dash. Explore services, understand pricing and request service online.');
-      const setMeta = (attribute: 'name'|'property', key: string, value: string) => {
-        let meta = document.querySelector(`meta[${attribute}="${key}"]`);
-        if (!meta) { meta = document.createElement('meta'); meta.setAttribute(attribute, key); document.head.appendChild(meta); }
-        meta.setAttribute('content', value.slice(0, 300));
-      };
-      setMeta('name', 'description', description);
-      setMeta('property', 'og:title', pageTitle);
-      setMeta('property', 'og:description', description);
-      if (window.location.hash === '#signin') requestAnimationFrame(() => document.getElementById('signin')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-    }
-  }, [page, detailSlug, publicServices]);
-
-  useEffect(() => {
-    if (!selectedService || !fulfilment) { setAvailableBranches([]); setSelectedBranch(''); return; }
-    let alive=true;
-    api<{branches:Branch[]}>(`/api/public/branches?service_id=${encodeURIComponent(selectedService)}&mode=${encodeURIComponent(fulfilment)}`)
-      .then(data=>{if(alive){setAvailableBranches(data.branches);setSelectedBranch(data.branches[0]?.id||'');}})
-      .catch(e=>{if(alive)setError(e.message);});
-    return ()=>{alive=false;};
-  },[selectedService,fulfilment]);
-
-  useEffect(() => {
-    if(!selectedService||!fulfilment){setAvailableSlots([]);setSelectedSlot('');return;}
-    if(!selectedBranch){setAvailableSlots([]);setSelectedSlot('');return;}
-    let alive=true;
-    const query=new URLSearchParams({service_id:selectedService,mode:fulfilment});
-    if(selectedBranch)query.set('branch_id',selectedBranch);
-    api<{slots:CapacitySlot[]}>(`/api/public/capacity-slots?${query.toString()}`)
-      .then(data=>{if(alive){setAvailableSlots(data.slots);setSelectedSlot(data.slots[0]?.id||'');}})
-      .catch(e=>{if(alive)setError(e.message);});
-    return ()=>{alive=false;};
-  },[selectedService,fulfilment,selectedBranch]);
+  }, [loadPublic, openWorkspace]);
 
   const run = async (fn: () => Promise<void>, success?: string) => {
     setBusy(true); setError(''); setNotice('');
@@ -223,41 +147,40 @@ export default function App() {
     finally { setBusy(false); }
   };
 
-  const submitAuth = async (event: FormEvent) => {
-    event.preventDefault();
-    await run(async () => {
-      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-      const data = await api<{user:User}>(endpoint,{method:'POST',body:JSON.stringify(auth)});
-      // Load the canonical server identity (roles and effective permission codes) for the new session.
-      const identity = await api<{user:User|null}>('/api/auth/me');
-      const signedIn = identity.user || data.user;
-      setUser(signedIn);
-      if (signedIn.account_type === 'customer') { window.history.pushState({}, '', '/account'); setPage('customer'); await loadCustomer(); }
-      else {
-        setPage(signedIn.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))?'admin':'operations');
-        if(signedIn.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))){await loadAdmin();}
-      }
-      await loadPublic();
-    }, authMode === 'register' ? 'Customer account created.' : 'Signed in successfully.');
+  // Sign-in from the booking journey keeps the customer on /book; elsewhere customers go to their
+  // account and staff to their workspace (the pre-Phase-5 behaviour).
+  const handleSignedIn = async (signedIn: User, mode: 'login'|'register') => {
+    setUser(signedIn); setError('');
+    setNotice(mode === 'register' ? 'Customer account created.' : 'Signed in successfully.');
+    if (route.page === 'book') return;
+    if (signedIn.account_type === 'customer') navigate('/account');
+    else { window.history.pushState({}, '', '/account'); setRoute({ page: 'account' }); openWorkspace(signedIn); }
   };
 
   const logout = () => run(async () => {
     await api('/api/auth/logout',{method:'POST',body:'{}'});
-    setUser(null); window.history.pushState({}, '', '/'); setPage('home'); setDetailSlug(''); setServices([]); setBranches([]); setCustomerAddresses([]); setSelectedAddress(''); setCustomerRefreshVersion(v=>v+1);
+    setUser(null); setServices([]); setBranches([]); setCustomerRefreshVersion(v=>v+1); navigate('/');
   },'Signed out.');
 
   // Phase 8: when the API reports that the session is no longer valid (expired, idle timeout,
   // revoked or suspended) drop the cached identity and every protected view immediately.
   useEffect(() => {
     const onExpired = () => {
-      setUser(null); setServices([]); setBranches([]); setStaffQuotes([]); setCapacitySlots([]); setCustomerAddresses([]); setSelectedAddress('');
-      setPage(current => isPublicRoute(current) ? current : 'home');
-      if (!isPublicRoute(pageFromLocation())) window.history.replaceState({}, '', '/');
+      setUser(null); setServices([]); setBranches([]); setStaffQuotes([]); setCapacitySlots([]);
+      setPage('public');
+      if (currentRoute().page === 'account') { window.history.replaceState({}, '', '/sign-in'); setRoute({ page: 'signin' }); }
       setNotice(''); setError(SESSION_EXPIRED_MESSAGE);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
+
+  // A legacy /services/<code-or-name-slug> link is redirected to the canonical service URL.
+  useEffect(() => {
+    if (route.page !== 'legacy-service' || !publicLoaded) return;
+    const match = publicServices.find(s => s.slug === route.slug || s.code.toLowerCase().replace(/[^a-z0-9]+/g, '-') === route.slug);
+    if (match) navigate(servicePath(match), { replace: true });
+  }, [route, publicLoaded, publicServices, navigate]);
 
   const updateReadiness = (service: Service, checkCode: string, status: string) => {
     if(status==='passed'&&!readinessEvidence.trim()){setError('Enter an evidence reference before passing a readiness check.');return;}
@@ -353,81 +276,116 @@ export default function App() {
     await loadAdmin();
   },'Branch status saved.');
 
-  const createQuote = (event:FormEvent) => {
-    event.preventDefault();
-    run(async()=>{
-      const service=publicServices.find(s=>s.id===selectedService);
-      if(!service||!service.quote_request_enabled) throw new Error('Choose a service that accepts quote requests.');
-      if(service?.service_family==='cleaning'&&service.customer_segment==='both'&&!['residential','commercial'].includes(cleaningSegment)) throw new Error('Choose residential or commercial cleaning for this request.');
-      const segment=service?.customer_segment==='both'?cleaningSegment:service?.customer_segment;
-      const payload:Record<string,unknown>={service_id:selectedService,fulfilment_mode:fulfilment,scope:{customer_segment:segment,notes:bookingNote}};
-      if(selectedBranch)payload.branch_id=selectedBranch;
-      if(fulfilment!=='branch_dropoff')payload.address_id=selectedAddress;
-      await api('/api/customer/quotes',{method:'POST',body:JSON.stringify(payload)});
-      setBookingNote(''); await loadCustomer(); setCustomerRefreshVersion(v=>v+1);
-    },'Quote request submitted for assessment.');
-  };
+
   const bookApprovedQuote = (quote:Quote) => run(async()=>{
     if(quote.status!=='approved')throw new Error('Only an approved quotation can be converted into a booking.');
     await api('/api/customer/bookings',{method:'POST',body:JSON.stringify({service_id:quote.service_id,quote_id:quote.id,fulfilment_mode:quote.requested_fulfilment_mode,branch_id:quote.branch_id,address_id:quote.address_id,scope:quote.request_scope||{},idempotency_key:crypto.randomUUID()})});
     setCustomerRefreshVersion(v=>v+1);
   },'Booking request created from the approved quotation.');
 
-  const previewBookingPrice = () => run(async()=>{
-    const service=publicServices.find(s=>s.id===selectedService);if(!service)throw new Error('Choose a service first.');
-    const segment=service.customer_segment==='both'?cleaningSegment:service.customer_segment;
-    const result=await api<{price:{total:string;currency:string}}>('/api/customer/pricing/preview',{method:'POST',body:JSON.stringify({service_id:selectedService,pricing_basis:pricingBasis,quantity:pricingQuantity,branch_id:selectedBranch||null,customer_segment:segment||'both',address_id:selectedAddress||null})});
-    setPricingPreview({service_id:selectedService,basis:pricingBasis,quantity:pricingQuantity,branch_id:selectedBranch,segment:segment||service.customer_segment,total:result.price.total,currency:result.price.currency});
-  },'Authoritative price calculated.');
 
-  const createBooking = (event: FormEvent) => {
-    event.preventDefault();
-    run(async () => {
-      const service=publicServices.find(s=>s.id===selectedService);
-      if (!service) throw new Error('Choose an available service.');
-      if(service.service_family==='cleaning'&&service.customer_segment==='both'&&!['residential','commercial'].includes(cleaningSegment)) throw new Error('Choose residential or commercial cleaning for this booking.');
-      const segment=service.customer_segment==='both'?cleaningSegment:service.customer_segment;
-      const payload:Record<string,unknown>={service_id:selectedService,fulfilment_mode:fulfilment,customer_notes:bookingNote,scope:{customer_segment:segment},idempotency_key:crypto.randomUUID()};
-      if(!pricingBasis)throw new Error('This service requires an approved quotation before booking.');
-      if(!pricingPreview||pricingPreview.service_id!==selectedService||pricingPreview.basis!==pricingBasis||pricingPreview.quantity!==pricingQuantity||pricingPreview.branch_id!==selectedBranch||pricingPreview.segment!==(segment||service.customer_segment))throw new Error('Calculate the current server price before submitting the booking.');
-      payload.pricing_input={pricing_basis:pricingBasis,quantity:pricingQuantity};
-      if(selectedSlot)payload.capacity_slot_id=selectedSlot;
-      if (fulfilment==='collection_delivery'||fulfilment==='onsite') payload.address_id=selectedAddress;
-      if (selectedBranch) payload.branch_id=selectedBranch;
-      if (fulfilment==='branch_dropoff'&&!selectedBranch) throw new Error('Choose an available branch for drop-off.');
-      await api('/api/customer/bookings',{method:'POST',body:JSON.stringify(payload)});
-      setBookingNote(''); await loadCustomer(); setCustomerRefreshVersion(v=>v+1);
-    },'Booking request submitted and recorded.');
+  // ------------------------------------------------------------ public routes
+  const serviceForRoute = route.page === 'service' ? publicServices.find(s => s.slug === route.slug && s.service_family === route.family)
+    : route.page === 'book' && route.slug ? publicServices.find(s => s.slug === route.slug) : undefined;
+
+  useEffect(() => {
+    if (page !== 'public') return;
+    const s = serviceForRoute;
+    const meta = (title: string, description: string, extra: { noindex?: boolean; jsonLd?: Record<string, unknown> | null } = {}) =>
+      applyPageMeta({ title, description, path: window.location.pathname, ...extra });
+    switch (route.page) {
+      case 'home': return meta('MGT Drop & Dash Laundry', 'Laundry and cleaning services for homes and businesses. Explore services, see how pricing works and book online with MGT Drop & Dash Laundry.', { jsonLd: { ...ORGANIZATION, url: window.location.origin } });
+      case 'services': return meta('Laundry & Cleaning Services', 'Browse MGT laundry, residential cleaning and commercial cleaning services available to book online.');
+      case 'laundry': return meta('Laundry Services', 'Wash and fold, wash and iron, ironing, dry cleaning, bulky bedding, stain treatment, delicate care and commercial laundry from MGT.');
+      case 'cleaning': return meta('Cleaning Services', 'Residential standard and deep cleaning, move-in and move-out cleaning, office and commercial premises cleaning and specialist cleaning from MGT.');
+      case 'residential': return meta('Residential Laundry & Cleaning', 'Laundry and cleaning services for households. See what is included and book online.');
+      case 'commercial': return meta('Commercial Laundry & Cleaning', 'Laundry and cleaning for offices, workplaces and commercial premises. Book online or request a quote.');
+      case 'pricing': return meta('Pricing', 'How MGT prices laundry and cleaning: indicative prices, calculated estimates, quotations, confirmed charges and invoices in KES.');
+      case 'how': return meta('How It Works', 'Choose a service, schedule collection or cleaning, and follow your request in your MGT account.');
+      case 'about': return meta('About MGT', 'MGT Drop & Dash Laundry provides laundry and cleaning services for homes and businesses.');
+      case 'contact': return meta('Contact', 'Book a service, request a quote or contact MGT support from your customer account.');
+      case 'privacy': return meta('Privacy Policy', 'MGT Drop & Dash Laundry privacy policy.', { noindex: true });
+      case 'terms': return meta('Terms of Service', 'MGT Drop & Dash Laundry terms of service.', { noindex: true });
+      case 'signin': return meta('Sign in', 'Sign in to your MGT account.', { noindex: true });
+      case 'account': return meta('My account', 'Your MGT customer account.', { noindex: true });
+      case 'book': return meta(s ? `Book ${s.name}` : 'Book a Service', s ? `Book ${s.name} with MGT Drop & Dash Laundry.` : 'Choose a laundry or cleaning service and book online.', { noindex: true });
+      case 'service':
+        if (s) {
+          const offers = s.pricing.map(p => ({ '@type': 'Offer', priceCurrency: p.currency, price: p.from_rate, priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: p.currency, price: p.from_rate, unitText: p.unit_label } }));
+          const areas = [...new Set(Object.values(s.availability).flatMap(a => a?.zones.map(z => z.name) || []))];
+          return meta(s.name, (s.content.summary || s.description).slice(0, 160), { jsonLd: { '@type': 'Service', name: s.name, description: s.content.overview || s.description, serviceType: s.category_name, provider: ORGANIZATION, ...(areas.length ? { areaServed: areas } : {}), ...(offers.length ? { offers } : {}) } });
+        }
+        return meta('Service not available', 'This service is not currently available online.', { noindex: true });
+      default: return meta('Page not found', 'The page could not be found.', { noindex: true });
+    }
+  }, [route, page, serviceForRoute]);
+
+  const renderPublic = () => {
+    switch (route.page) {
+      case 'home': return <HomePage services={publicServices} loaded={publicLoaded} />;
+      case 'services': case 'laundry': case 'cleaning': case 'residential': case 'commercial':
+        return <CataloguePage key={route.page} variant={route.page} services={publicServices} loaded={publicLoaded} />;
+      case 'service':
+        if (!publicLoaded) return <div className="mgt-container mgt-section"><div className="mgt-skeleton-grid" aria-busy="true"><span /></div></div>;
+        return serviceForRoute ? <ServiceDetailPage service={serviceForRoute} services={publicServices} /> : <ServiceUnavailablePage />;
+      case 'legacy-service': return publicLoaded ? <ServiceUnavailablePage /> : null;
+      case 'pricing': return <PricingPage services={publicServices} loaded={publicLoaded} />;
+      case 'how': return <HowItWorksPage />;
+      case 'about': return <AboutPage />;
+      case 'contact': return <ContactPage services={publicServices} />;
+      case 'privacy': case 'terms': return <LegalPage kind={route.page} />;
+      case 'signin': return <section className="mgt-section"><div className="mgt-container mgt-auth-layout">
+        <div><p className="mgt-kicker">Your MGT account</p><h1>Everything in one place</h1><p className="mgt-lead">Book services, approve quotes, follow progress and view invoices and payments.</p></div>
+        {user ? <div className="mgt-auth-card"><h2>You are signed in</h2><p>{user.email}</p><Link to="/account" className="mgt-btn mgt-btn-primary">Open my account</Link></div> : <AuthPanel onSignedIn={handleSignedIn} />}
+      </div></section>;
+      case 'book': {
+        if (!publicLoaded) return <div className="mgt-container mgt-section"><div className="mgt-skeleton-grid" aria-busy="true"><span /></div></div>;
+        if (route.slug && !serviceForRoute) return <ServiceUnavailablePage />;
+        return <section className="mgt-section mgt-book"><div className="mgt-container mgt-book-layout">
+          <div className="mgt-book-main">
+            <p className="mgt-kicker">{route.intent === 'quote' ? 'Request a quote' : 'Book a service'}</p>
+            <h1>{serviceForRoute ? serviceForRoute.name : route.intent === 'quote' ? 'What do you need a quote for?' : 'Which service do you need?'}</h1>
+            {serviceForRoute ? <BookingFlow key={`${serviceForRoute.id}-${route.intent}`} service={serviceForRoute} zones={publicZones} user={user} intent={route.intent}
+              onSignedIn={handleSignedIn} onSubmitted={() => setCustomerRefreshVersion(v => v + 1)} />
+              : <ServicePicker services={publicServices} intent={route.intent} />}
+          </div>
+          {serviceForRoute && <aside className="mgt-book-aside"><div className="mgt-aside-card"><div className="mgt-aside-media"><ServiceImage service={serviceForRoute} /></div>
+            <h2>{serviceForRoute.name}</h2><p>{serviceForRoute.content.summary || serviceForRoute.description}</p>
+            <Link to={servicePath(serviceForRoute)} className="mgt-text-link">Service details</Link></div></aside>}
+        </div></section>;
+      }
+      case 'account':
+        if (!identityLoaded) return <div className="mgt-container mgt-section"><div className="mgt-skeleton-grid" aria-busy="true"><span /></div></div>;
+        if (user?.account_type === 'customer') return <div className="mgt-container mgt-account-wrap"><div className="mgt-stack">
+          <CustomerPortal refreshVersion={customerRefreshVersion} onBookApprovedQuote={bookApprovedQuote} onLogout={logout} onRequestService={()=>navigate('/book')} onRequestQuote={()=>navigate('/book?intent=quote')}/>
+        </div></div>;
+        if (user?.account_type === 'staff') return <section className="mgt-section"><div className="mgt-container mgt-narrow"><h1>Staff workspace</h1><p>Open your workspace from the menu.</p><button className="mgt-btn mgt-btn-primary" onClick={() => openWorkspace(user)}>Open workspace</button></div></section>;
+        return <section className="mgt-section"><div className="mgt-container mgt-auth-layout">
+          <div><p className="mgt-kicker">Your MGT account</p><h1>Sign in to continue</h1><p className="mgt-lead">Your account keeps your bookings, quotes, invoices and support messages together.</p></div>
+          <AuthPanel onSignedIn={handleSignedIn} /></div></section>;
+      default: return <NotFoundPage />;
+    }
   };
 
-  const title = page==='admin'?'Administrator control centre':page==='branches'?'Branches & service coverage':page==='customer'?'Customer portal':'Operations workspace';
-  const isPublicPage = ['home','services','pricing','how','contact','service-detail'].includes(page);
+  const title = page==='admin'?'Administrator control centre':page==='branches'?'Branches & service coverage':'Operations workspace';
   const totalChecks = services.reduce((n,s)=>n+s.readiness_checks.length,0);
   const passedChecks = services.reduce((n,s)=>n+s.readiness_checks.filter(c=>c.status==='passed').length,0);
+  const account = useMemo(() => user ? { label: user.account_type === 'customer' ? 'My account' : 'Workspace', to: '/account' } : null, [user]);
+  const workspaceNav = user?.account_type === 'staff' ? <span className="mgt-workspace-nav">
+    {isAdmin(user) && <><button type="button" className={page==='admin'?'is-active':''} onClick={()=>run(async()=>{await loadAdmin();setPage('admin');})}>Administration</button>
+      <button type="button" className={page==='branches'?'is-active':''} onClick={()=>run(async()=>{await loadAdmin();setPage('branches');})}>Branches &amp; zones</button></>}
+    <button type="button" className={page==='operations'?'is-active':''} onClick={()=>setPage('operations')}>Operations</button></span> : null;
 
-  return <div className="mgt-shell">
-    <header className="mgt-header mgt-public-header">
-      <button className="mgt-brand" onClick={()=>navigatePublic('/','home')} aria-label="MGT Drop and Dash home"><span className="mgt-mark">M<span>.</span></span><span><b>MGT</b><small>DROP & DASH LAUNDRY</small></span></button>
-      <button className="mgt-menu-toggle" aria-label={mobileMenuOpen?'Close navigation':'Open navigation'} aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(v=>!v)}>{mobileMenuOpen?'×':'☰'}</button>
-      <nav className={`mgt-nav ${mobileMenuOpen?'is-open':''}`} aria-label="Main navigation">
-        <button className={page==='home'?'active':''} onClick={()=>navigatePublic('/','home')}>Home</button>
-        <button className={page==='services'||page==='service-detail'?'active':''} onClick={()=>navigatePublic('/services','services')}>Services</button>
-        <button className={page==='pricing'?'active':''} onClick={()=>navigatePublic('/pricing','pricing')}>Pricing</button>
-        <button className={page==='how'?'active':''} onClick={()=>navigatePublic('/how-it-works','how')}>How it works</button>
-        <button className={page==='contact'?'active':''} onClick={()=>navigatePublic('/contact','contact')}>Contact</button>
-        {user?.account_type==='staff'&&<>{user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))&&<><button className={page==='admin'?'active':''} onClick={()=>run(async()=>{await loadAdmin();setPage('admin');setMobileMenuOpen(false);})}>Administration</button><button className={page==='branches'?'active':''} onClick={()=>run(async()=>{await loadAdmin();setPage('branches');setMobileMenuOpen(false);})}>Branches & zones</button></>}<button className={page==='operations'?'active':''} onClick={()=>run(async()=>{setPage('operations');setMobileMenuOpen(false);})}>Operations</button></>}
-        {user?.account_type==='customer'&&<button className={page==='customer'?'active':''} onClick={()=>run(async()=>{await loadCustomer();window.history.pushState({}, '', '/account');setPage('customer');setMobileMenuOpen(false);})}>My account</button>}
-      </nav>
-      <div className="mgt-account">{user?<><span>{user.display_name||user.email}</span><button className="mgt-button subtle" disabled={busy} onClick={logout}>Sign out</button></>:<button className="mgt-button" onClick={()=>{setAuthMode('login');navigatePublic('/#signin','home');requestAnimationFrame(()=>document.getElementById('signin')?.scrollIntoView({behavior:'smooth',block:'center'}));}}>Sign in</button>}</div>
-    </header>
-
-    <main className="mgt-main">
-      {error&&<div className="mgt-alert error" role="alert">{error}<button onClick={()=>setError('')}>×</button></div>}
-      {notice&&<div className="mgt-alert success" role="status">{notice}<button onClick={()=>setNotice('')}>×</button></div>}
-      {!isPublicPage&&<div className="mgt-page-head"><div><p className="mgt-eyebrow">MGT OPERATIONS PLATFORM</p><h1>{title}</h1><p>One connected platform for laundry, residential cleaning and commercial services.</p></div><span className="mgt-live-pill"><i/> API-connected workspace</span></div>}
-
-      {isPublicPage&&<PublicWebsite page={page as 'home'|'services'|'pricing'|'how'|'contact'|'service-detail'} services={publicServices} detailSlug={detailSlug} onNavigate={navigatePublic} onOpenService={openService} onStartRequest={startServiceRequest} signInPanel={<article className="mgt-panel mgt-auth-panel" id="signin">{user?<><h2>Welcome back</h2><p>You are signed in as {user.email}.</p><button className="mgt-button" onClick={()=>{if(user.account_type==='customer'){window.history.pushState({}, '', '/account');loadCustomer().catch(e=>setError(e.message));}setPage(user.account_type==='staff'?'admin':'customer');}}>Open your workspace</button></>:<><h2>{authMode==='login'?'Sign in to MGT':'Create your MGT account'}</h2><p>{authMode==='login'?'Access your bookings and service requests.':'Register to request services and track progress.'}</p><form className="mgt-form" onSubmit={submitAuth}>{authMode==='register'&&<><label>Full name<input required maxLength={160} value={auth.display_name} onChange={e=>setAuth({...auth,display_name:e.target.value})}/></label><label>Phone<input maxLength={40} value={auth.phone} onChange={e=>setAuth({...auth,phone:e.target.value})}/></label></>}<label>Email<input type="email" required autoComplete="email" value={auth.email} onChange={e=>setAuth({...auth,email:e.target.value})}/></label><label>Password<input type="password" required minLength={12} autoComplete={authMode==='login'?'current-password':'new-password'} value={auth.password} onChange={e=>setAuth({...auth,password:e.target.value})}/></label><button className="mgt-button" disabled={busy}>{busy?'Please wait…':authMode==='login'?'Sign in':'Create account'}</button></form><button className="mgt-text-button" onClick={()=>setAuthMode(authMode==='login'?'register':'login')}>{authMode==='login'?'New to MGT? Create an account':'Already registered? Sign in'}</button></>}</article>} />}
-
+  return <NavContext.Provider value={navigate}><div className={`mgt-shell ${page === 'public' ? 'is-public' : 'is-workspace'}`}>
+    <a className="mgt-skip-link" href="#main">Skip to content</a>
+    <SiteHeader route={page === 'public' ? route : { page: 'account' }} services={publicServices} account={account} onSignOut={user ? logout : undefined} workspace={workspaceNav} />
+    <main className={page === 'public' ? 'mgt-site-main' : 'mgt-main'} id="main" tabIndex={-1}>
+      {(error||notice)&&<div className="mgt-container mgt-alerts">
+        {error&&<div className="mgt-alert error" role="alert">{error}<button onClick={()=>setError('')} aria-label="Dismiss">×</button></div>}
+        {notice&&<div className="mgt-alert success" role="status">{notice}<button onClick={()=>setNotice('')} aria-label="Dismiss">×</button></div>}
+      </div>}
+      {page === 'public' && renderPublic()}
+      {page !== 'public'&&<div className="mgt-page-head"><div><p className="mgt-eyebrow">MGT OPERATIONS PLATFORM</p><h1>{title}</h1><p>One connected platform for laundry, residential cleaning and commercial services.</p></div><span className="mgt-live-pill"><i/> API-connected workspace</span></div>}
       {page==='admin'&&user?.account_type==='staff'&&user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))&&<div className="mgt-stack">
         <AdminOperationsPortal user={user} adminMode />
         <section className="mgt-metrics">
@@ -448,6 +406,7 @@ export default function App() {
               <select disabled={busy} value={service.implementation_status} onChange={e=>updateImplementation(service,e.target.value)} aria-label={`Implementation status for ${service.name}`}><option value="planned">Planned</option><option value="in_progress">In progress</option><option value="implemented">Implemented</option><option value="verified">Verified (independent test required)</option></select>
               {service.public_visible&&!service.paused?<button className="mgt-button danger" disabled={busy} onClick={()=>rollout(service,'pause')}>Pause service</button>:<button className="mgt-button" disabled={busy||service.implementation_status!=='verified'||service.readiness_status!=='ready'} onClick={()=>rollout(service,'publish')}>Publish & enable booking</button>}
             </div>
+            <ServicePublicContentEditor key={`${service.id}-${service.version}`} service={service} reason={reason} disabled={busy} onSaved={async()=>{await Promise.all([loadAdmin(),loadPublic()]);}} />
           </article>)}</div>
         </section>
         <section className="mgt-panel"><h2>Capacity management</h2><p>Create actual future capacity. Booking confirmation and reservation are managed in the unified operations workspace.</p>
@@ -509,40 +468,11 @@ export default function App() {
         </section>
       </div>}
 
-      {page==='customer'&&user?.account_type==='customer'&&<div className="mgt-stack">
-        <CustomerPortal refreshVersion={customerRefreshVersion} onBookApprovedQuote={bookApprovedQuote} onLogout={logout} onRequestService={()=>document.getElementById('booking-request')?.scrollIntoView({behavior:'smooth',block:'start'})} onRequestQuote={()=>document.getElementById('quote-request')?.scrollIntoView({behavior:'smooth',block:'start'})}/>
-        <section className="mgt-panel" id="booking-request"><h2>Request a service</h2><p>Only currently bookable services can be requested. Your request is confirmed after the server records it.</p>
-          {publicServices.filter(s=>s.bookable).length===0?<div className="mgt-empty">No public booking services are available at the moment.</div>:<form className="mgt-form mgt-booking-form" onSubmit={createBooking}>
-            <label>Service<select required value={selectedService} onChange={e=>{setSelectedService(e.target.value);setPricingPreview(null);const selected=publicServices.find(s=>s.id===e.target.value);const modes=selected?.fulfilment_modes||[];if(modes.length)setFulfilment(modes[0]);setPricingBasis(selected?.pricing_basis?.find(x=>!['site_quote','hybrid','recurring_package'].includes(x))||'');}}><option value="">Choose a service</option>{publicServices.filter(s=>s.bookable).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <label>Fulfilment method<select value={fulfilment} onChange={e=>setFulfilment(e.target.value)}>{(publicServices.find(s=>s.id===selectedService)?.fulfilment_modes||[]).map(mode=><option key={mode} value={mode}>{fmt(mode)}</option>)}</select></label>
-            {<label>Service branch<select value={selectedBranch} onChange={e=>{setSelectedBranch(e.target.value);setPricingPreview(null);}} required={fulfilment==='branch_dropoff'}><option value="">Choose a branch</option>{availableBranches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
-            {availableSlots.length>0&&<label>Available time slot<select value={selectedSlot} onChange={e=>setSelectedSlot(e.target.value)}><option value="">Request without reserving a slot</option>{availableSlots.map(slot=><option key={slot.id} value={slot.id}>{new Date(slot.starts_at).toLocaleString()} · {slot.remaining} places remaining</option>)}</select></label>}
-            {(fulfilment==='collection_delivery'||fulfilment==='onsite')&&<label>Service address<select value={selectedAddress} onChange={e=>{setSelectedAddress(e.target.value);setPricingPreview(null);}} required><option value="">Choose address</option>{customerAddresses.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>}
-            {publicServices.find(s=>s.id===selectedService)?.service_family==='cleaning'&&publicServices.find(s=>s.id===selectedService)?.customer_segment==='both'&&<label>Cleaning customer type<select value={cleaningSegment} onChange={e=>{setCleaningSegment(e.target.value);setPricingPreview(null);}}><option value="">Choose customer type</option><option value="residential">Residential</option><option value="commercial">Office / commercial</option></select></label>}
-            <label>Pricing basis<select required value={pricingBasis} onChange={e=>{setPricingBasis(e.target.value);setPricingPreview(null);}}><option value="">Choose pricing basis</option>{(publicServices.find(s=>s.id===selectedService)?.pricing_basis||[]).filter(x=>!['site_quote','hybrid','recurring_package'].includes(x)).map(x=><option key={x} value={x}>{fmt(x)}</option>)}</select></label>
-            <label>Quantity<input required inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,3})?" value={pricingQuantity} onChange={e=>{setPricingQuantity(e.target.value);setPricingPreview(null);}}/></label>
-            <button type="button" className="mgt-button subtle" disabled={busy||!selectedService||!pricingBasis} onClick={previewBookingPrice}>Calculate price</button>
-            {pricingPreview&&<p className="mgt-price-preview">Server-calculated estimate: <b>{pricingPreview.currency} {pricingPreview.total}</b>. The same rules will be rechecked when the booking is submitted.</p>}
-            <label>Instructions<textarea value={bookingNote} onChange={e=>setBookingNote(e.target.value)} maxLength={2000} rows={3}/></label>
-            <button className="mgt-button" disabled={busy||!selectedService||!pricingPreview}>Submit booking request</button>
-          </form>}
-        </section>
-        <section className="mgt-panel" id="quote-request"><h2>Request an assessment / quote</h2><p>For services that require assessment or a site quote, MGT will review the scope before issuing a price.</p>
-          {publicServices.filter(s=>s.quote_request_enabled).length===0?<div className="mgt-empty">No quote-only services are currently published.</div>:<form className="mgt-form mgt-booking-form" onSubmit={createQuote}>
-            <label>Service<select required value={selectedService} onChange={e=>{setSelectedService(e.target.value);setPricingPreview(null);const selected=publicServices.find(s=>s.id===e.target.value);const modes=selected?.fulfilment_modes||[];if(modes.length)setFulfilment(modes[0]);setPricingBasis(selected?.pricing_basis?.find(x=>!['site_quote','hybrid','recurring_package'].includes(x))||'');}}><option value="">Choose a quote service</option>{publicServices.filter(s=>s.quote_request_enabled).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-            <label>Fulfilment method<select value={fulfilment} onChange={e=>setFulfilment(e.target.value)}>{(publicServices.find(s=>s.id===selectedService)?.fulfilment_modes||[]).map(mode=><option key={mode} value={mode}>{fmt(mode)}</option>)}</select></label>
-            <label>Service branch<select value={selectedBranch} onChange={e=>{setSelectedBranch(e.target.value);setPricingPreview(null);}} required={fulfilment==='branch_dropoff'}><option value="">Choose branch</option>{availableBranches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>{fulfilment!=='branch_dropoff'&&<label>Service address<select value={selectedAddress} onChange={e=>{setSelectedAddress(e.target.value);setPricingPreview(null);}} required><option value="">Choose address</option>{customerAddresses.map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>}
-            {publicServices.find(s=>s.id===selectedService)?.service_family==='cleaning'&&publicServices.find(s=>s.id===selectedService)?.customer_segment==='both'&&<label>Cleaning customer type<select value={cleaningSegment} onChange={e=>{setCleaningSegment(e.target.value);setPricingPreview(null);}}><option value="">Choose customer type</option><option value="residential">Residential</option><option value="commercial">Office / commercial</option></select></label>}
-            <label>Scope / instructions<textarea value={bookingNote} onChange={e=>setBookingNote(e.target.value)} rows={3}/></label><button className="mgt-button" disabled={busy||!selectedService}>Submit quote request</button>
-          </form>}
-        </section>
-      </div>}
-
       {page==='operations'&&user?.account_type==='staff'&&<div className="mgt-stack">
         <AdminOperationsPortal user={user} />
         {user.roles?.some(r=>['CUSTOMER_SUPPORT','SUPER_ADMIN','BUSINESS_ADMIN','OPERATIONS_MANAGER','BRANCH_MANAGER'].includes(r))&&<CustomerSupportInbox/>}
       </div>}
     </main>
-    <footer className={`mgt-footer ${isPublicPage?"mgt-public-footer":""}`}><span>© {new Date().getFullYear()} MGT Drop & Dash Laundry</span><span>{isPublicPage?"Laundry care · Residential cleaning · Commercial cleaning":"Independent MGT infrastructure · KES · Africa/Nairobi"}</span>{isPublicPage&&<button className="mgt-inline-link" onClick={()=>navigatePublic("/contact","contact")}>Contact MGT <span>→</span></button>}</footer>
-  </div>;
+    {page === 'public' ? <SiteFooter services={publicServices} zones={publicZones} /> : <footer className="mgt-footer"><span>© {new Date().getFullYear()} MGT Drop & Dash Laundry</span><span>Independent MGT infrastructure · KES · Africa/Nairobi</span></footer>}
+  </div></NavContext.Provider>;
 }
