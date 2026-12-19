@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { calculateLinePrice, addMoney } from './lib/pricing.mjs';
 import { isSupportTransitionAllowed, customerTrackingLabel, customerNotificationPayload } from './lib/customer-portal.mjs';
 import { isFulfilmentTransitionAllowed, isJobTransitionAllowed } from './lib/operations.mjs';
+import { publicServiceSlug, publicContentValue } from './lib/public-site.mjs';
 import { promisify } from 'node:util';
 import { Pool } from 'pg';
 
@@ -63,7 +64,8 @@ const json = (res, status, body, headers = {}) => {
     ...(process.env.NODE_ENV === 'production' ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' } : {}),
     ...headers
   });
-  res.end(JSON.stringify(body));
+  // Phase 5: a string body with an explicit non-JSON content type (e.g. the XML sitemap) is sent as-is.
+  res.end(typeof body === 'string' && headers['content-type'] && !String(headers['content-type']).startsWith('application/json') ? body : JSON.stringify(body));
 };
 const cookieValue = (req, name) => {
   const raw = req.headers.cookie || '';
@@ -343,6 +345,62 @@ async function enqueueNotification(client, { customerId = null, staffId = null, 
   }
 }
 
+// ---------------------------------------------------------------- Phase 5 public website helpers
+const PUBLIC_STATIC_PATHS = ['/','/services','/laundry','/cleaning','/residential','/commercial','/pricing','/how-it-works','/about','/contact','/book','/privacy','/terms'];
+const PUBLIC_QUOTE_BASES = ['site_quote','hybrid','recurring_package'];
+const xmlEscape = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function publicSiteBase(req) {
+  const configured = String(process.env.MGT_PUBLIC_SITE_URL || '').trim().replace(/\/+$/,'');
+  if (/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(configured)) return configured;
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '127.0.0.1').split(',')[0].trim();
+  return `http://${/^[a-z0-9.-]+(:\d+)?$/i.test(host) ? host : '127.0.0.1'}`;
+}
+const publicContentError = message => new HttpError(400, message, 'invalid_public_content');
+async function publicCatalogue(client) {
+  const r = await client.query(`SELECT service_id AS id,code,name,description,service_family,customer_segment,fulfilment_modes,pricing_basis,quote_request_enabled,bookable,
+      category_code,category_name,public_content,public_price_visible
+    FROM public.public_service_catalogue ORDER BY service_family,name`);
+  const ids = r.rows.map(s => s.id);
+  if (!ids.length) return [];
+  const [branchCoverage, zoneCoverage, prices] = await Promise.all([
+    client.query(`SELECT a.service_id,a.fulfilment_mode,count(DISTINCT b.id)::int AS branches
+      FROM public.branch_service_availability a JOIN public.branches b ON b.id=a.branch_id AND b.is_active
+      WHERE a.is_enabled AND a.fulfilment_mode IS NOT NULL AND a.service_id=ANY($1::uuid[]) GROUP BY a.service_id,a.fulfilment_mode`, [ids]),
+    client.query(`SELECT a.service_id,a.fulfilment_mode,json_agg(json_build_object('id',z.id,'name',z.name) ORDER BY z.name) AS zones
+      FROM public.service_zone_availability a JOIN public.service_zones z ON z.id=a.zone_id AND z.is_active
+      WHERE a.is_enabled AND a.fulfilment_mode IS NOT NULL AND a.service_id=ANY($1::uuid[]) GROUP BY a.service_id,a.fulfilment_mode`, [ids]),
+    // Indicative starting prices: only active rules in active, currently effective price books, only
+    // for services whose administrator enabled public price visibility, only for configured bases.
+    client.query(`SELECT r.service_id,r.pricing_basis,r.unit_label,b.currency,b.customer_segment,
+        min(r.unit_rate)::text AS from_rate,min(r.minimum_charge)::text AS minimum_charge,bool_or(b.branch_id IS NOT NULL) AS varies_by_branch
+      FROM public.price_rules r JOIN public.price_books b ON b.id=r.price_book_id JOIN public.services s ON s.id=r.service_id
+      WHERE r.service_id=ANY($1::uuid[]) AND s.public_price_visible AND r.is_active AND r.unit_rate IS NOT NULL AND r.pricing_basis=ANY(s.pricing_basis)
+        AND b.status='active' AND b.effective_from<=now() AND (b.effective_until IS NULL OR b.effective_until>now())
+      GROUP BY r.service_id,r.pricing_basis,r.unit_label,b.currency,b.customer_segment
+      ORDER BY r.service_id,r.pricing_basis,b.customer_segment`, [ids]),
+  ]);
+  const used = new Map();
+  return r.rows.map(s => {
+    let slug = publicServiceSlug(s.name) || publicServiceSlug(s.code);
+    if (used.has(slug)) slug = `${slug}-${publicServiceSlug(s.code)}`;
+    used.set(slug, s.id);
+    const availability = {};
+    for (const mode of s.fulfilment_modes) {
+      const branches = branchCoverage.rows.find(x => x.service_id === s.id && x.fulfilment_mode === mode)?.branches || 0;
+      const zones = zoneCoverage.rows.find(x => x.service_id === s.id && x.fulfilment_mode === mode)?.zones || [];
+      // Mirrors the booking API: drop-off needs a branch, collection needs zone coverage, on-site needs either.
+      const available = mode === 'branch_dropoff' ? branches > 0 : mode === 'collection_delivery' ? zones.length > 0 : branches > 0 || zones.length > 0;
+      availability[mode] = { available, branches, zones };
+    }
+    const pricing = prices.rows.filter(p => p.service_id === s.id).map(({ service_id, ...p }) => p);
+    const { public_price_visible, public_content, ...rest } = s;
+    return { ...rest, slug, content: publicContentValue(public_content, { strict: false }), availability,
+      available_modes: s.fulfilment_modes.filter(m => availability[m]?.available),
+      quote_bases: s.pricing_basis.filter(b => PUBLIC_QUOTE_BASES.includes(b)),
+      prices_public: public_price_visible === true, pricing };
+  });
+}
+
 async function handle(req, res, requestId) {
   const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
   const path = url.pathname;
@@ -477,9 +535,17 @@ async function routes(req, res, url, path, method, body, actor) {
   }
 
   if (method === 'GET' && path === '/api/public/services') {
-    const r = await db.query(`SELECT service_id AS id,code,name,description,service_family,customer_segment,fulfilment_modes,pricing_basis,quote_request_enabled,bookable
-      FROM public.public_service_catalogue ORDER BY service_family,name`);
-    return json(res,200,{services:r.rows});
+    // Phase 5: the public website's single source for services. Everything here is derived from the
+    // canonical public_service_catalogue view (verified, ready, visible, not paused, covered) plus
+    // public-safe projections of coverage and administrator-approved indicative pricing.
+    return json(res,200,{services:await publicCatalogue(db)},{'cache-control':'no-cache'});
+  }
+  if (method === 'GET' && path === '/api/public/sitemap.xml') {
+    const services=await publicCatalogue(db);
+    const base=publicSiteBase(req);
+    const paths=[...PUBLIC_STATIC_PATHS,...services.map(s=>`/${s.service_family}/${s.slug}`)];
+    const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map(p=>`  <url><loc>${xmlEscape(base+p)}</loc></url>`).join('\n')}\n</urlset>\n`;
+    return json(res,200,xml,{'content-type':'application/xml; charset=utf-8','cache-control':'public, max-age=3600'});
   }
 
   if(method==='GET'&&path==='/api/customer/overview'){
@@ -1098,7 +1164,7 @@ async function routes(req, res, url, path, method, body, actor) {
   if (method === 'GET' && path === '/api/admin/services') {
     requirePermission(actor,'service.rollout.read');
     const r = await db.query(`SELECT s.id,s.code,s.name,s.description,s.service_family,s.customer_segment,s.fulfilment_modes,s.pricing_basis,s.implementation_status,s.readiness_status,
-      s.public_visible,s.quote_request_enabled,s.bookable,s.paused,s.version,c.name AS category_name,
+      s.public_visible,s.quote_request_enabled,s.bookable,s.paused,s.version,c.name AS category_name,s.public_content,s.public_price_visible,
       COALESCE(json_agg(json_build_object('id',rc.id,'code',rc.check_code,'label',rc.label,'required',rc.is_required,'status',rc.status,'notes',rc.notes,'evidence_reference',rc.evidence_reference)) FILTER (WHERE rc.id IS NOT NULL),'[]'::json) AS readiness_checks
       FROM public.services s JOIN public.service_categories c ON c.id=s.category_id
       LEFT JOIN public.service_readiness_checks rc ON rc.service_id=s.id
@@ -1122,6 +1188,25 @@ async function routes(req, res, url, path, method, body, actor) {
       return next.rows[0];
     });
     return json(res,200,{readiness:result});
+  }
+  // Phase 5: administrator-managed public website copy and public price visibility for one service.
+  // Publication state (visible/bookable/paused) is NOT changed here; it stays with the rollout workflow.
+  const publicContentRoute = routeMatch(path,/^\/api\/admin\/services\/([0-9a-f-]+)\/public-content$/i);
+  if (method === 'PATCH' && publicContentRoute) {
+    requireGlobalPermission(actor,'service.catalogue.manage');
+    const reason=requiredString(body.reason,'Reason',500);
+    const content=publicContentValue(body.content ?? {},{strict:true,makeError:publicContentError});
+    if(body.public_price_visible!==undefined&&typeof body.public_price_visible!=='boolean')throw new HttpError(400,'public_price_visible must be true or false.');
+    const result=await transaction(async client=>{
+      await setActorContext(client,actor,reason);
+      const oldQ=await client.query(`SELECT id,code,public_content,public_price_visible FROM public.services WHERE id=$1 FOR UPDATE`,[publicContentRoute[1]]);
+      if(!oldQ.rowCount) throw new HttpError(404,'Service not found.');
+      const r=await client.query(`UPDATE public.services SET public_content=$1::jsonb,public_price_visible=COALESCE($2,public_price_visible),updated_at=now()
+        WHERE id=$3 RETURNING id,code,public_content,public_price_visible`,[JSON.stringify(content),body.public_price_visible??null,oldQ.rows[0].id]);
+      await audit(client,actor,'service.public_content.updated','service',oldQ.rows[0].id,oldQ.rows[0],r.rows[0],reason);
+      return r.rows[0];
+    });
+    return json(res,200,{service:result});
   }
   const implementationRoute = routeMatch(path,/^\/api\/admin\/services\/([0-9a-f-]+)\/implementation$/i);
   if (method === 'PATCH' && implementationRoute) {
