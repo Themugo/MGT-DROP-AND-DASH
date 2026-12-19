@@ -33,7 +33,9 @@
     "verify:phase5-website": "node scripts/verify-phase5-website.mjs",
     "test:website:seed": "node tests/phase5/seed-public-catalogue.mjs",
     "test:website": "node tests/phase5/public-website.integration.mjs",
-    "test:website:browser": "node tests/phase5/website-browser.e2e.mjs"
+    "test:website:browser": "node tests/phase5/website-browser.e2e.mjs",
+    "test:portal": "node tests/phase6/customer-portal.integration.mjs",
+    "test:portal:browser": "node tests/phase6/portal-browser.e2e.mjs"
   },
   "dependencies": {
     "pg": "^8.16.3",
