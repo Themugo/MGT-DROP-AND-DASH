@@ -1,0 +1,411 @@
+{
+  "run": "P6CP-MXUBZWC9",
+  "api": "http://127.0.0.1:4179",
+  "finished_at": "2026-12-19T11:26:08.489Z",
+  "pass": 67,
+  "fail": 0,
+  "results": [
+    {
+      "group": "setup",
+      "name": "synthetic branch, staff, pricing and capacity created",
+      "status": "PASS",
+      "detail": "branch 37dfb8f0-fc3c-449e-8819-2be05b8ce580"
+    },
+    {
+      "group": "account",
+      "name": "Personal and business customers register with the existing identity model",
+      "status": "PASS",
+      "detail": "customers table only (no second identity store)"
+    },
+    {
+      "group": "account",
+      "name": "Business registration without a business name is refused",
+      "status": "PASS",
+      "detail": "HTTP 400"
+    },
+    {
+      "group": "account",
+      "name": "Logout ends the session and login works again",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "group": "account",
+      "name": "Profile shows identity and security facts without secrets",
+      "status": "PASS",
+      "detail": "no hashes or tokens"
+    },
+    {
+      "group": "account",
+      "name": "Profile update persists; preferences validated; in-app cannot be disabled",
+      "status": "PASS",
+      "detail": "persisted"
+    },
+    {
+      "group": "account",
+      "name": "Verified contact changes (email, phone) are not changed without verification",
+      "status": "PASS",
+      "detail": "both 409"
+    },
+    {
+      "group": "account",
+      "name": "Business details: business account can save billing details; KRA PIN validated",
+      "status": "PASS",
+      "detail": "P051234567X"
+    },
+    {
+      "group": "account",
+      "name": "Personal account cannot set business details",
+      "status": "PASS",
+      "detail": "HTTP 409"
+    },
+    {
+      "group": "account",
+      "name": "Customer cannot change their own account type (database column guard)",
+      "status": "PASS",
+      "detail": "42501"
+    },
+    {
+      "group": "addresses",
+      "name": "Kenyan address with county, estate, building, floor and landmark is stored",
+      "status": "PASS",
+      "detail": "stored"
+    },
+    {
+      "group": "addresses",
+      "name": "Irrelevant fields are optional; invalid premises type refused",
+      "status": "PASS",
+      "detail": "validated"
+    },
+    {
+      "group": "addresses",
+      "name": "Edit and set default address persist",
+      "status": "PASS",
+      "detail": "one default"
+    },
+    {
+      "group": "addresses",
+      "name": "Unused address can be removed (archived, row kept, default moves)",
+      "status": "PASS",
+      "detail": "archived"
+    },
+    {
+      "group": "security-account",
+      "name": "Password change verifies the current password and revokes other sessions",
+      "status": "PASS",
+      "detail": "revoked"
+    },
+    {
+      "group": "security-account",
+      "name": "Session list shows the current device only with no tokens; revoke-others and revoke work",
+      "status": "PASS",
+      "detail": "2 sessions"
+    },
+    {
+      "group": "security-account",
+      "name": "Another customer cannot revoke my session",
+      "status": "PASS",
+      "detail": "HTTP 404"
+    },
+    {
+      "group": "security-account",
+      "name": "Password reset: generic response for known and unknown emails",
+      "status": "PASS",
+      "detail": "identical"
+    },
+    {
+      "group": "security-account",
+      "name": "Password reset: token works once, expires sessions, and is never stored in clear",
+      "status": "PASS",
+      "detail": "single use"
+    },
+    {
+      "group": "security-account",
+      "name": "Password reset requests are rate limited",
+      "status": "PASS",
+      "detail": "HTTP 429"
+    },
+    {
+      "group": "bookings",
+      "name": "Bookings created through the existing booking engine",
+      "status": "PASS",
+      "detail": "6 for A"
+    },
+    {
+      "group": "bookings",
+      "name": "Booking list: canonical filters, counts and pagination",
+      "status": "PASS",
+      "detail": "6 total"
+    },
+    {
+      "group": "bookings",
+      "name": "Booking detail returns server-decided actions and documents",
+      "status": "PASS",
+      "detail": "actions ok"
+    },
+    {
+      "group": "bookings",
+      "name": "Modify instructions on an eligible booking (persisted, audited, timeline event)",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "group": "bookings",
+      "name": "Address change refused for a drop-off booking; allowed for an on-site booking with an owned address",
+      "status": "PASS",
+      "detail": "rules applied"
+    },
+    {
+      "group": "bookings",
+      "name": "Customer cannot alter financial or status fields through modification",
+      "status": "PASS",
+      "detail": "server price kept (480.00)"
+    },
+    {
+      "group": "bookings",
+      "name": "Cancellation preview explains implications without fabricating fees",
+      "status": "PASS",
+      "detail": "eligible, no fee"
+    },
+    {
+      "group": "bookings",
+      "name": "Cancelling a requested booking persists, keeps the record and notifies once",
+      "status": "PASS",
+      "detail": "cancelled once"
+    },
+    {
+      "group": "bookings",
+      "name": "Cancelling a confirmed booking closes its unstarted service order and releases capacity",
+      "status": "PASS",
+      "detail": "order cancelled, slot released"
+    },
+    {
+      "group": "bookings",
+      "name": "Booking with a recorded payment must be cancelled through support (refund assessed by finance)",
+      "status": "PASS",
+      "detail": "routed to support"
+    },
+    {
+      "group": "tracking",
+      "name": "Laundry tracking shows recorded operational milestones in order, with weight",
+      "status": "PASS",
+      "detail": "13 milestones"
+    },
+    {
+      "group": "tracking",
+      "name": "Milestone timestamps equal the recorded database events",
+      "status": "PASS",
+      "detail": "2026-12-19T11:26:06.429Z"
+    },
+    {
+      "group": "tracking",
+      "name": "Fulfilment (collection/delivery) stages and schedule appear; scheduled vs recorded distinguished",
+      "status": "PASS",
+      "detail": "scheduled separate"
+    },
+    {
+      "group": "tracking",
+      "name": "Residential cleaning tracking: team assigned, in progress, quality inspection",
+      "status": "PASS",
+      "detail": "12 milestones"
+    },
+    {
+      "group": "tracking",
+      "name": "Commercial cleaning tracking uses its own job record",
+      "status": "PASS",
+      "detail": "commercial"
+    },
+    {
+      "group": "tracking",
+      "name": "Laundry customer notifications for real milestones (no duplicates)",
+      "status": "PASS",
+      "detail": "[{\"template_code\":\"booking_confirmed\",\"c\":4},{\"template_code\":\"laundry_washing\",\"c\":1}]"
+    },
+    {
+      "group": "finance",
+      "name": "Invoice list: authoritative totals, paid and outstanding computed by the server",
+      "status": "PASS",
+      "detail": "KES 480.00 outstanding"
+    },
+    {
+      "group": "finance",
+      "name": "Void invoices carry no outstanding balance",
+      "status": "PASS",
+      "detail": "void excluded"
+    },
+    {
+      "group": "finance",
+      "name": "Payment detail and receipt only for confirmed payments; no provider metadata",
+      "status": "PASS",
+      "detail": "receipt gated on success"
+    },
+    {
+      "group": "finance",
+      "name": "Invoice, quote and booking documents are owner-only and escape stored text",
+      "status": "PASS",
+      "detail": "owner only"
+    },
+    {
+      "group": "finance",
+      "name": "Refund information is visible and linked to its payment; customer cannot raise or approve refunds",
+      "status": "PASS",
+      "detail": "read-only"
+    },
+    {
+      "group": "finance",
+      "name": "Customer cannot mark invoices paid, change totals or payment records",
+      "status": "PASS",
+      "detail": "all refused"
+    },
+    {
+      "group": "support",
+      "name": "Support ticket with new categories; customer never sees internal priority",
+      "status": "PASS",
+      "detail": "MGT-SUP-MXUBZZIK-7610A7"
+    },
+    {
+      "group": "support",
+      "name": "Staff response is delivered; internal notes stay hidden; customer reply persists",
+      "status": "PASS",
+      "detail": "thread ok"
+    },
+    {
+      "group": "support",
+      "name": "Complaint needs a started service; with one it is linked, prioritised by the server and auditable",
+      "status": "PASS",
+      "detail": "priority high (server rule)"
+    },
+    {
+      "group": "support",
+      "name": "Rework cannot be requested before the service is ready; allowed after; never auto-approved",
+      "status": "PASS",
+      "detail": "pending assessment"
+    },
+    {
+      "group": "support",
+      "name": "Staff decisions: explanation required; rework opened only with operational authority; history kept",
+      "status": "PASS",
+      "detail": "resolved with rework"
+    },
+    {
+      "group": "support",
+      "name": "Customer cannot change complaint status or resolution directly",
+      "status": "PASS",
+      "detail": "0 rows"
+    },
+    {
+      "group": "support",
+      "name": "Account closure request recorded once with retention notice",
+      "status": "PASS",
+      "detail": "request only"
+    },
+    {
+      "group": "notifications",
+      "name": "Notifications are scoped, linkable and can be marked read (single and all)",
+      "status": "PASS",
+      "detail": "33 notifications"
+    },
+    {
+      "group": "notifications",
+      "name": "Complaint status change notified the customer",
+      "status": "PASS",
+      "detail": 2
+    },
+    {
+      "group": "dashboard",
+      "name": "Overview counts come from records (cancelled not active) with greeting and upcoming services",
+      "status": "PASS",
+      "detail": "5 active"
+    },
+    {
+      "group": "dashboard",
+      "name": "Recent activity is the customer's own, newest first, with links",
+      "status": "PASS",
+      "detail": "25 items"
+    },
+    {
+      "group": "dashboard",
+      "name": "Business account sees its own business name in the overview",
+      "status": "PASS",
+      "detail": "P6CP-MXUBZWC9 Offices Kenya Ltd"
+    },
+    {
+      "group": "dashboard",
+      "name": "Completed service can be reviewed once; not before completion",
+      "status": "PASS",
+      "detail": "one review"
+    },
+    {
+      "group": "isolation",
+      "name": "B cannot read A's booking, tracking or cancellation preview",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "group": "isolation",
+      "name": "B cannot read A's invoice, payment or documents",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "group": "isolation",
+      "name": "B cannot read A's support ticket or post into it",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "group": "isolation",
+      "name": "B cannot change, default or remove A's address",
+      "status": "PASS",
+      "detail": "404"
+    },
+    {
+      "group": "isolation",
+      "name": "B cannot modify, cancel or complain about A's booking with a guessed id",
+      "status": "PASS",
+      "detail": "refused"
+    },
+    {
+      "group": "isolation",
+      "name": "B cannot approve A's quotation",
+      "status": "PASS",
+      "detail": "B refused, A declined"
+    },
+    {
+      "group": "isolation",
+      "name": "Customers cannot reach staff or admin endpoints",
+      "status": "PASS",
+      "detail": "403"
+    },
+    {
+      "group": "isolation",
+      "name": "Customer cannot change account permissions or impersonate staff",
+      "status": "PASS",
+      "detail": "42501/42501"
+    },
+    {
+      "group": "isolation",
+      "name": "RLS: customer context sees only own progress, complaint history and reviews",
+      "status": "PASS",
+      "detail": "isolated, append-only"
+    },
+    {
+      "group": "isolation",
+      "name": "Anonymous requests to every new endpoint are refused",
+      "status": "PASS",
+      "detail": "401"
+    },
+    {
+      "group": "isolation",
+      "name": "Cross-origin state change refused",
+      "status": "PASS",
+      "detail": "HTTP 403"
+    },
+    {
+      "group": "teardown",
+      "name": "synthetic branch, price book and slots retired (rows kept)",
+      "status": "PASS",
+      "detail": "retired"
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "run": "P6UI-MXUCG4CX",
+  "finished_at": "2026-12-19T11:39:20.061Z",
+  "widths": [
+    360,
+    390,
+    430,
+    768,
+    1024,
+    1366,
+    1440,
+    1920
+  ],
+  "pass": 26,
+  "fail": 0,
+  "results": [
+    {
+      "name": "fixture: branch, staff, admin pricing, slots and a business customer with real records",
+      "status": "PASS",
+      "detail": "P6UI-MXUCG4CX, 4 bookings, invoice MGT-INV-MXUCG5BB-931DB8, quote MGT-Q-MXUCG5GL-545D41"
+    },
+    {
+      "name": "Customer signs in and lands on the portal overview with real figures",
+      "status": "PASS",
+      "detail": "quote callout, KES 600.00 outstanding (admin price 150/kg x 4 kg), 4 active, 2 in progress"
+    },
+    {
+      "name": "Desktop sidebar lists all ten destinations and marks the current page",
+      "status": "PASS",
+      "detail": "sidebar ok"
+    },
+    {
+      "name": "Bookings list filters by canonical status and paginates from the API",
+      "status": "PASS",
+      "detail": "requested 1, cancelled 0"
+    },
+    {
+      "name": "Cancelling shows the server preview, then records the cancellation",
+      "status": "PASS",
+      "detail": "cancelled in DB, badge updated"
+    },
+    {
+      "name": "Booking instructions can be changed when the server allows it",
+      "status": "PASS",
+      "detail": "saved"
+    },
+    {
+      "name": "Dialogs close with Escape and return focus",
+      "status": "PASS",
+      "detail": "ok"
+    },
+    {
+      "name": "Laundry tracking shows recorded stages, weight and the scheduled pick-up only",
+      "status": "PASS",
+      "detail": "current stage Ironing and finishing, next Quality control"
+    },
+    {
+      "name": "Cleaning tracking shows the team stages",
+      "status": "PASS",
+      "detail": "team assigned, in progress"
+    },
+    {
+      "name": "Quotation approval asks for confirmation and then offers booking",
+      "status": "PASS",
+      "detail": "approved"
+    },
+    {
+      "name": "Invoice payment never shows success before the backend confirms it",
+      "status": "PASS",
+      "detail": "pending until signed callback, then paid with receipt"
+    },
+    {
+      "name": "Owner-only documents open as HTML",
+      "status": "PASS",
+      "detail": "invoice document"
+    },
+    {
+      "name": "Address form takes Kenyan fields; removing archives",
+      "status": "PASS",
+      "detail": "added then archived (row kept)"
+    },
+    {
+      "name": "Support conversation shows staff replies but never internal notes; reply works",
+      "status": "PASS",
+      "detail": "reply recorded"
+    },
+    {
+      "name": "Complaint form creates a linked complaint and opens its conversation",
+      "status": "PASS",
+      "detail": "complaint + ticket linked"
+    },
+    {
+      "name": "Support staff review the complaint in the staff workspace; the customer sees the outcome",
+      "status": "PASS",
+      "detail": "note required, then resolved and shown to the customer"
+    },
+    {
+      "name": "Notifications: unread badge, open related record, mark all read",
+      "status": "PASS",
+      "detail": "all read"
+    },
+    {
+      "name": "Business details validate the KRA PIN on the server and save",
+      "status": "PASS",
+      "detail": "invalid refused, valid stored uppercased"
+    },
+    {
+      "name": "All nine sections render at 8 widths without horizontal overflow",
+      "status": "PASS",
+      "detail": "8 widths × 10 views"
+    },
+    {
+      "name": "Below 1024px the sidebar becomes a drawer: opens, traps Escape, navigates and closes",
+      "status": "PASS",
+      "detail": "390 and 768"
+    },
+    {
+      "name": "Tables become labelled cards on phones",
+      "status": "PASS",
+      "detail": "data-label shown"
+    },
+    {
+      "name": "Another customer cannot open this customer's booking by URL",
+      "status": "PASS",
+      "detail": "not found, nothing leaked"
+    },
+    {
+      "name": "Business registration from the sign-in page requires a business name",
+      "status": "PASS",
+      "detail": "field shown"
+    },
+    {
+      "name": "Forgot password gives a generic answer; reset link sets a new password once",
+      "status": "PASS",
+      "detail": "reset and signed in with the new password"
+    },
+    {
+      "name": "Signing out from the sidebar ends the session",
+      "status": "PASS",
+      "detail": "session ended"
+    },
+    {
+      "name": "No unexpected browser console errors",
+      "status": "PASS",
+      "detail": "none"
+    }
+  ]
+}
