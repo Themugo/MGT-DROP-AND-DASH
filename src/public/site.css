@@ -131,6 +131,11 @@ body.mgt-no-scroll { overflow: hidden; }
 /* ---------------------------------------------------------------- alerts */
 .mgt-alerts { padding-top: 16px; display: grid; gap: 8px; }
 .mgt-form-error { background: var(--mgt-error-bg); border: 1px solid #f5c2bd; color: var(--mgt-error); padding: 12px 14px; border-radius: var(--mgt-r-sm); font-weight: 600; margin-bottom: 14px; }
+.mgt-form-notice { background: #e7f6ee; border: 1px solid #bfe5cf; color: #11643a; padding: 12px 14px; border-radius: var(--mgt-r-sm); font-weight: 600; margin-bottom: 14px; }
+.mgt-form-grid .mgt-account-type { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.mgt-form-grid .mgt-account-type legend { font: 650 14.5px var(--mgt-font); color: var(--mgt-ink); margin-bottom: 6px; padding: 0; width: 100%; }
+.mgt-form-grid .mgt-account-type label { display: flex; align-items: center; gap: 8px; flex: 1 1 120px; min-height: 46px; padding: 0 14px; border: 1px solid #c9d6e0; border-radius: var(--mgt-r-sm); cursor: pointer; }
+.mgt-form-grid .mgt-account-type input { width: 18px; min-height: 0; height: 18px; padding: 0; accent-color: var(--mgt-teal-text); }
 
 /* ---------------------------------------------------------------- hero */
 .mgt-home-hero { background: linear-gradient(180deg, #fff 0%, var(--mgt-bg) 100%); padding: clamp(40px, 6vw, 84px) 0 clamp(40px, 6vw, 72px); overflow: hidden; }
