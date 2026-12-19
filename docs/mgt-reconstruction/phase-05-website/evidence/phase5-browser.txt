@@ -1,0 +1,22 @@
+PASS  Homepage loads with all required sections :: 6 featured services from the API
+PASS  Unique title, description, canonical and Open Graph metadata :: Wash & Fold | MGT Drop & Dash Laundry
+PASS  Laundry dropdown opens, lists backend services and navigates
+PASS  Primary navigation links all resolve
+PASS  Laundry and cleaning catalogues load from the API :: laundry 7, cleaning 6, groups Residential cleaning / Office & commercial cleaning / Specialist cleaning
+PASS  Inactive, paused and unpublished services are not shown
+PASS  Filters and search work :: all 13 → businesses 10 → business cleaning 3
+PASS  Service detail shows pricing, availability, content and CTAs
+PASS  Pricing page distinguishes price types and uses backend amounts
+PASS  Legacy /services/<code> link redirects to the canonical URL
+PASS  Unknown routes show a not-found page
+PASS  Sitemap and robots.txt are served
+PASS  Booking: register inside the journey, calculate the server price, submit and confirm :: MGT-MXU3FR8X-7E3DE0, estimate KES 600.00
+PASS  Quote: commercial on-site request with a new covered address
+PASS  Validation: drop-off needs a branch, price must be calculated before sending
+PASS  No horizontal overflow at the 8 required widths :: 8 widths × 6 pages
+PASS  Mobile drawer: opens, expands Cleaning, navigates, closes
+PASS  Keyboard: skip link and visible focus on navigation
+PASS  Images have text alternatives; one h1 per page
+PASS  No browser console errors
+
+20/20 Phase 5 browser checks passed

@@ -1,0 +1,29 @@
+PASS  Public catalogue lists only published, unpaused services :: 13 listed
+PASS  Paused service (LND-ST) is hidden
+PASS  Unpublished service (CLN-PC) is hidden
+PASS  Public payload carries no internal configuration
+PASS  Public price visibility is honoured (LND-DC hidden)
+PASS  Indicative prices equal active approved rules :: 12 public price lines verified
+PASS  Slugs are unique and URL-safe
+PASS  Availability mirrors branch and zone coverage
+PASS  Sitemap lists published services only
+PASS  Anonymous cannot change public content
+PASS  Customer cannot change public content
+PASS  Unsafe image URLs are rejected
+PASS  Public content change is audited and reaches the website
+PASS  Public content cannot publish a service
+PASS  Unauthenticated booking is refused
+PASS  Paused service cannot be priced or booked
+PASS  Unpublished service cannot be booked or quoted
+PASS  Invalid service identifiers are rejected
+PASS  Quote request refused where quotes are not enabled
+PASS  Client-supplied prices are ignored; server calculates :: estimate 600.00
+PASS  Minimum charge from the approved rule is applied
+PASS  Idempotent resubmission returns the same booking
+PASS  Booking ownership: another customer cannot read or cancel it
+PASS  Collection outside covered zones is refused
+PASS  Another customer's address cannot be used
+PASS  Covered collection booking and quote request succeed
+PASS  Customers cannot reach administrator APIs
+
+27/27 Phase 5 API checks passed

@@ -1,0 +1,12 @@
+== verify:isolation exit=0 :: 9 pass, 0 fail
+== verify:foundation exit=0 :: 20 pass, 0 fail
+== verify:phase2 exit=0 :: 1 pass, 0 fail
+== verify:phase3 exit=0 :: 18 pass, 0 fail
+== verify:phase4 exit=1 :: 31 pass, 1 fail
+FAIL Existing migration files 0001-0004 match the exact Phase 3 baseline
+== verify:phase5 exit=1 :: 13 pass, 1 fail
+FAIL Phase 4 migrations 0001–0005 unchanged — Could not verify migration baseline: Command failed: git show 24ee34ee4abce7ca6e6de948d0ea81881e72e677:database/migrations/0001_foundation_metadata.sql
+== verify:phase6 exit=0 :: 22 pass, 0 fail
+== verify:admin-operations exit=0 :: 29 pass, 0 fail
+== verify:phase8 exit=0 :: 25 pass, 0 fail
+== test exit=0 :: 16 pass, 0 fail

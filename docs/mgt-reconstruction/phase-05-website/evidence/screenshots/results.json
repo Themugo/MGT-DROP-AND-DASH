@@ -1,0 +1,102 @@
+[
+  {
+    "name": "Homepage loads with all required sections",
+    "status": "PASS",
+    "detail": "6 featured services from the API"
+  },
+  {
+    "name": "Unique title, description, canonical and Open Graph metadata",
+    "status": "PASS",
+    "detail": "Wash & Fold | MGT Drop & Dash Laundry"
+  },
+  {
+    "name": "Laundry dropdown opens, lists backend services and navigates",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Primary navigation links all resolve",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Laundry and cleaning catalogues load from the API",
+    "status": "PASS",
+    "detail": "laundry 7, cleaning 6, groups Residential cleaning / Office & commercial cleaning / Specialist cleaning"
+  },
+  {
+    "name": "Inactive, paused and unpublished services are not shown",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Filters and search work",
+    "status": "PASS",
+    "detail": "all 13 → businesses 10 → business cleaning 3"
+  },
+  {
+    "name": "Service detail shows pricing, availability, content and CTAs",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Pricing page distinguishes price types and uses backend amounts",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Legacy /services/<code> link redirects to the canonical URL",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Unknown routes show a not-found page",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Sitemap and robots.txt are served",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Booking: register inside the journey, calculate the server price, submit and confirm",
+    "status": "PASS",
+    "detail": "MGT-MXU3FR8X-7E3DE0, estimate KES 600.00"
+  },
+  {
+    "name": "Quote: commercial on-site request with a new covered address",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Validation: drop-off needs a branch, price must be calculated before sending",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "No horizontal overflow at the 8 required widths",
+    "status": "PASS",
+    "detail": "8 widths × 6 pages"
+  },
+  {
+    "name": "Mobile drawer: opens, expands Cleaning, navigates, closes",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Keyboard: skip link and visible focus on navigation",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "Images have text alternatives; one h1 per page",
+    "status": "PASS",
+    "detail": ""
+  },
+  {
+    "name": "No browser console errors",
+    "status": "PASS",
+    "detail": ""
+  }
+]

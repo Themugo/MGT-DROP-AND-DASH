@@ -1,0 +1,33 @@
+== verify:isolation
+Isolation result: 9/9 passed; 0 failed.
+== verify:foundation
+Foundation structure: 20/20 present.
+== verify:phase2
+PASS Phase 2 source-domain checks: 56 table definitions, 15 service seeds, rollout guards, workflow guards, least-privilege grants, authenticated API wiring and documentation boundary.
+== verify:phase3
+PASS Phase 2 canonical 56-table domain migration retained unchanged
+PASS Phase 2C authenticated identity migration retained unchanged
+RESULT 18/18
+== verify:phase4
+FAIL Existing migration files 0001-0004 match the exact Phase 3 baseline
+RESULT 31/32
+== verify:phase5
+PASS Canonical 15-service seed remains present — Detected 15 canonical service seed rows.
+FAIL Phase 4 migrations 0001–0005 unchanged — Could not verify migration baseline: Command failed: git show 24ee34ee4abce7ca6e6de948d0ea81881e72e677:database/migrations/0001_foundation_metadata.sql
+Phase 5 source verification: 13/14 passed.
+== verify:phase5-website
+PASS Homepage sections A–I are present
+Phase 5 website verification: 17/17 passed.
+== verify:phase6
+Phase 6 verification: 22/22 passed.
+== verify:admin-operations
+== verify:phase8
+Phase 8 security verification: 25/25 passed.
+== npm test
+# tests 21
+# pass 21
+# fail 0
+== build
+dist/assets/index-BsNrrVjH.js   355.69 kB │ gzip: 95.76 kB │ map: 825.42 kB
+✓ built in 896ms
+Admin & Operations verification: 29/29
