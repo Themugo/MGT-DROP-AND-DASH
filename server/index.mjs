@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { createHash, createHmac, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { calculateLinePrice, addMoney } from './lib/pricing.mjs';
-import { isSupportTransitionAllowed, customerTrackingLabel, customerNotificationPayload } from './lib/customer-portal.mjs';
+import { isSupportTransitionAllowed, customerTrackingLabel, customerNotificationPayload, bookingCapabilities, progressLabel, nextExpectedStep, kenyanAddress, billingDetails,
+  ACTIVE_BOOKING_STATUSES, CANONICAL_BOOKING_STATUSES, SUPPORT_CATEGORIES, COMPLAINT_CATEGORIES, invoiceDocument, receiptDocument, quoteDocument, bookingConfirmationDocument } from './lib/customer-portal.mjs';
 import { isFulfilmentTransitionAllowed, isJobTransitionAllowed } from './lib/operations.mjs';
 import { publicServiceSlug, publicContentValue } from './lib/public-site.mjs';
 import { promisify } from 'node:util';
@@ -89,14 +90,9 @@ const requiredString = (v, field, max = 200) => {
   if (typeof v !== 'string' || !v.trim() || v.trim().length > max) throw new HttpError(400, `${field} is required and must be no longer than ${max} characters.`);
   return v.trim();
 };
+// Phase 6: Kenyan address fields (county, town, estate, building, street, floor/unit, landmark).
 const customerAddressValue = (value) => {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new HttpError(400,'Address details are required.');
-  return {
-    line1: requiredString(value.line1,'Building / address',180),
-    area: requiredString(value.area,'Area / estate',120),
-    city: requiredString(value.city,'City',100),
-    phone: typeof value.phone==='string'?value.phone.trim().slice(0,40):'',
-  };
+  try { return kenyanAddress(value); } catch (error) { throw new HttpError(400, error.message, 'invalid_address'); }
 };
 const emailValue = (v) => {
   const email = requiredString(v, 'Email', 254).toLowerCase();
@@ -401,6 +397,42 @@ async function publicCatalogue(client) {
   });
 }
 
+
+// ---------------------------------------------------------------- Phase 6 customer portal helpers
+function requireCustomer(actor) { requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403, 'Customer account required.', 'forbidden'); return actor; }
+// Loads a booking the customer owns plus the records that decide what they may do with it.
+async function customerBookingState(client, bookingId, customerId, lock) {
+  if (!UUID_RE.test(String(bookingId))) throw new HttpError(404, 'Booking not found.');
+  const b = await client.query(`SELECT * FROM public.bookings WHERE id=$1 AND customer_id=$2${lock ? ' FOR UPDATE' : ''}`, [bookingId, customerId]);
+  if (!b.rowCount) throw new HttpError(404, 'Booking not found.');
+  const o = await client.query(`SELECT id,status,service_family FROM public.service_orders WHERE booking_id=$1 AND customer_id=$2`, [bookingId, customerId]);
+  const order = o.rows[0] || null;
+  let succeeded = 0, legsInMotion = 0;
+  if (order) {
+    succeeded = (await client.query(`SELECT count(*)::int AS n FROM public.payments WHERE service_order_id=$1 AND customer_id=$2 AND status='succeeded'`, [order.id, customerId])).rows[0].n;
+    legsInMotion = (await client.query(`SELECT count(*)::int AS n FROM public.fulfilment_legs WHERE service_order_id=$1 AND status IN ('en_route','arrived','handed_over','completed')`, [order.id])).rows[0].n;
+  }
+  const capabilities = bookingCapabilities({ booking: b.rows[0], order: legsInMotion ? { status: 'in_motion' } : order, succeededPayments: succeeded });
+  return { booking: b.rows[0], order, succeeded, legsInMotion, capabilities };
+}
+// Coarse device description for the session list; the raw user-agent and IP fingerprint stay server-side.
+function describeUserAgent(ua) {
+  const s = String(ua || '');
+  const browser = /Edg\//.test(s) ? 'Edge' : /OPR\//.test(s) ? 'Opera' : /Chrome\//.test(s) ? 'Chrome' : /Firefox\//.test(s) ? 'Firefox' : /Safari\//.test(s) ? 'Safari' : s ? 'Browser' : 'Unknown device';
+  const os = /Android/.test(s) ? 'Android' : /iPhone|iPad/.test(s) ? 'iOS' : /Windows/.test(s) ? 'Windows' : /Mac OS X/.test(s) ? 'macOS' : /Linux/.test(s) ? 'Linux' : '';
+  return os ? `${browser} on ${os}` : browser;
+}
+// Staff with customer.support for the booking's branch (or global) get an in-app notice. The staff
+// directory is not visible to customers, so the lookup and fan-out are a trusted server step.
+async function notifySupportStaff(bookingId, ticketId, ticketNumber, subject) {
+  const staff = await asSystem(c => c.query(`SELECT DISTINCT sp.id FROM public.staff_profiles sp JOIN public.staff_user_roles ur ON ur.staff_id=sp.id JOIN public.staff_role_permissions rp ON rp.role_id=ur.role_id
+    LEFT JOIN public.bookings linked_booking ON linked_booking.id=$1 WHERE rp.permission_code='customer.support' AND sp.status='active'
+      AND (ur.branch_id IS NULL OR linked_booking.branch_id IS NULL OR ur.branch_id=linked_booking.branch_id)`, [bookingId]));
+  await asSystem(async c => { for (const s of staff.rows) await enqueueNotification(c, { staffId: s.id, template: 'support_ticket_created', eventType: 'support.ticket.created', eventId: ticketId, payload: { ticket_number: ticketNumber, subject }, key: `support:${ticketId}:created:${s.id}` }); });
+}
+const passwordResetAttempts = new Map();
+const PASSWORD_RESET_MINUTES = 60;
+
 async function handle(req, res, requestId) {
   const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
   const path = url.pathname;
@@ -432,10 +464,13 @@ async function routes(req, res, url, path, method, body, actor) {
     const email = emailValue(body.email); const password = passwordValue(body.password);
     const displayName = requiredString(body.display_name, 'Name', 160);
     const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0,40) : null;
+    // Phase 6: business customers use the existing customer_type/business_name fields (no second identity).
+    const customerType = body.account_type === 'business' ? 'business' : 'individual';
+    const businessName = customerType === 'business' ? requiredString(body.business_name, 'Business name', 160) : null;
     const passwordHash = await hashPassword(password);
     const created = await transaction(async client => {
-      const c = await client.query(`INSERT INTO public.customers(display_name,email,phone) VALUES($1,$2,$3) RETURNING id,display_name,email,phone`,
-        [displayName,email,phone]);
+      const c = await client.query(`INSERT INTO public.customers(display_name,email,phone,customer_type,business_name) VALUES($1,$2,$3,$4,$5) RETURNING id,display_name,email,phone,customer_type,business_name`,
+        [displayName,email,phone,customerType,businessName]);
       const u = await client.query(`INSERT INTO public.auth_users(email,password_hash,account_type,customer_id)
         VALUES($1,$2,'customer',$3) RETURNING id,email,account_type,customer_id,status`, [email,passwordHash,c.rows[0].id]);
       await audit(client,{id:u.rows[0].id,account_type:'customer'},'customer.registered','customer',c.rows[0].id,null,{email});
@@ -472,6 +507,43 @@ async function routes(req, res, url, path, method, body, actor) {
     const roles=user.staff_id?(await db.query(`SELECT DISTINCT r.code FROM public.staff_user_roles ur JOIN public.staff_roles r ON r.id=ur.role_id WHERE ur.staff_id=$1 ORDER BY r.code`,[user.staff_id])).rows.map(x=>x.code):[];
     return json(res,200,{user:{id:user.id,email:user.email,account_type:user.account_type,roles}});
   }
+  // Phase 6: password reset. The response never reveals whether an account exists. No outbound email
+  // provider is approved yet, so the link cannot be delivered; in local development only, and only when
+  // MGT_DEV_LOG_PASSWORD_RESET_LINKS=true, the link is written to the API console for testing.
+  if (method === 'POST' && path === '/api/auth/password-reset/request') {
+    const email = emailValue(body.email);
+    const key = `${req.socket.remoteAddress || 'unknown'}:${email}`;
+    if (rateLimited(passwordResetAttempts, key, 5, 60 * 60 * 1000) || rateLimited(passwordResetAttempts, String(req.socket.remoteAddress || 'unknown'), 20, 60 * 60 * 1000)) throw new HttpError(429, 'Too many reset requests. Try again later.', 'rate_limited');
+    noteAttempt(passwordResetAttempts, key); noteAttempt(passwordResetAttempts, String(req.socket.remoteAddress || 'unknown'));
+    const deliveryConfigured = false;
+    const u = await db.query(`SELECT u.id FROM public.auth_users u JOIN public.customers c ON c.id=u.customer_id WHERE lower(u.email)=lower($1) AND u.account_type='customer' AND u.status='active' AND c.status='active'`, [email]);
+    if (u.rowCount) {
+      const token = randomToken();
+      await db.query(`UPDATE public.auth_password_reset_tokens SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL`, [u.rows[0].id]);
+      await db.query(`INSERT INTO public.auth_password_reset_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+make_interval(mins=>$3::int))`, [u.rows[0].id, sha256(token), PASSWORD_RESET_MINUTES]);
+      await audit(db, { id: u.rows[0].id, account_type: 'customer' }, 'auth.password_reset.requested', 'auth_user', u.rows[0].id, null, { delivery: deliveryConfigured ? 'email' : 'unavailable' });
+      if (process.env.NODE_ENV !== 'production' && process.env.MGT_DEV_LOG_PASSWORD_RESET_LINKS === 'true') console.log(`[dev-only] password reset link for ${email}: /sign-in?reset=${token}`);
+    }
+    return json(res, 202, { ok: true, delivery_configured: deliveryConfigured,
+      message: deliveryConfigured ? 'If an account exists for that email, a reset link is on its way.' : 'If an account exists for that email, a reset has been prepared. Email delivery is not switched on yet, so please contact MGT support to complete it.' });
+  }
+  if (method === 'POST' && path === '/api/auth/password-reset/confirm') {
+    const ipKey = `confirm:${req.socket.remoteAddress || 'unknown'}`;
+    if (rateLimited(passwordResetAttempts, ipKey, 20, 60 * 60 * 1000)) throw new HttpError(429, 'Too many attempts. Try again later.', 'rate_limited');
+    noteAttempt(passwordResetAttempts, ipKey);
+    const token = typeof body.token === 'string' && body.token.length >= 20 && body.token.length <= 200 ? body.token : '';
+    const nextPassword = passwordValue(body.new_password);
+    const t = token ? await db.query(`SELECT t.id,t.user_id FROM public.auth_password_reset_tokens t JOIN public.auth_users u ON u.id=t.user_id
+      WHERE t.token_hash=$1 AND t.consumed_at IS NULL AND t.expires_at>now() AND u.status='active' AND u.account_type='customer' FOR UPDATE OF t`, [sha256(token)]) : { rowCount: 0 };
+    if (!t.rowCount) throw new HttpError(400, 'This reset link is invalid or has expired. Request a new one.', 'invalid_reset_token');
+    const hash = await hashPassword(nextPassword);
+    await db.query(`UPDATE public.auth_password_reset_tokens SET consumed_at=now() WHERE user_id=$1 AND consumed_at IS NULL`, [t.rows[0].user_id]);
+    await db.query(`UPDATE public.auth_users SET password_hash=$1,password_changed_at=now(),updated_at=now() WHERE id=$2`, [hash, t.rows[0].user_id]);
+    const revoked = await db.query(`UPDATE public.auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL`, [t.rows[0].user_id]);
+    await audit(db, { id: t.rows[0].user_id, account_type: 'customer' }, 'auth.password_reset.completed', 'auth_user', t.rows[0].user_id, null, { sessions_revoked: revoked.rowCount });
+    return json(res, 200, { ok: true, message: 'Your password has been reset. Sign in with your new password.' });
+  }
+
   if(method==='POST'&&path==='/api/customer/password'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     if(rateLimited(passwordChangeAttempts,actor.id,8,15*60*1000))throw new HttpError(429,'Too many password change attempts. Try again later.','rate_limited');
@@ -548,29 +620,322 @@ async function routes(req, res, url, path, method, body, actor) {
     return json(res,200,xml,{'content-type':'application/xml; charset=utf-8','cache-control':'public, max-age=3600'});
   }
 
+  // ============================================================== Phase 6 customer portal (2026-12-19)
+  // Every handler below derives the customer from the authenticated session (actor.customer_id),
+  // never from the request. RLS (0007/0009) enforces the same ownership underneath.
   if(method==='GET'&&path==='/api/customer/overview'){
-    requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
+    requireCustomer(actor);
     const r=await db.query(`WITH invoice_balances AS (
-        SELECT i.currency,GREATEST(i.total-COALESCE(p.paid,0),0)::numeric(14,2) AS balance
+        SELECT i.currency,CASE WHEN i.status IN ('void','draft','refunded') THEN 0 ELSE GREATEST(i.total-COALESCE(p.paid,0),0) END::numeric(14,2) AS balance
         FROM public.invoices i LEFT JOIN LATERAL (SELECT sum(amount) AS paid FROM public.payments WHERE invoice_id=i.id AND customer_id=i.customer_id AND status='succeeded') p ON true
         WHERE i.customer_id=$1
       )
       SELECT
-        (SELECT count(*)::int FROM public.bookings WHERE customer_id=$1 AND status NOT IN ('fulfilled','closed','cancelled','declined','no_show')) AS active_bookings,
+        (SELECT count(*)::int FROM public.bookings WHERE customer_id=$1 AND status=ANY($2::text[])) AS active_bookings,
         (SELECT count(*)::int FROM public.quotes WHERE customer_id=$1 AND status IN ('draft','issued','awaiting_approval')) AS pending_quotes,
+        (SELECT count(*)::int FROM public.quotes WHERE customer_id=$1 AND status='awaiting_approval') AS quotes_awaiting_decision,
         (SELECT count(*)::int FROM public.bookings WHERE customer_id=$1 AND status IN ('fulfilled','closed')) AS completed_services,
         (SELECT count(*)::int FROM public.service_orders WHERE customer_id=$1 AND status IN ('scheduled','in_progress','quality_check','ready','rework','on_hold')) AS services_in_progress,
         (SELECT count(*)::int FROM public.bookings WHERE customer_id=$1 AND status='confirmed' AND requested_start>=now()) AS upcoming_services,
         (SELECT count(*)::int FROM public.notifications WHERE customer_id=$1 AND channel='in_app' AND read_at IS NULL) AS unread_notifications,
         (SELECT count(*)::int FROM public.support_tickets WHERE customer_id=$1 AND status NOT IN ('resolved','closed')) AS open_support_requests,
-        COALESCE((SELECT json_agg(json_build_object('currency',x.currency,'amount',x.amount) ORDER BY x.currency) FROM (SELECT currency,sum(balance)::numeric(14,2) AS amount FROM invoice_balances GROUP BY currency) x),'[]'::json) AS outstanding_balances`,[actor.customer_id]);
-    return json(res,200,{overview:r.rows[0]});
+        (SELECT count(*)::int FROM invoice_balances WHERE balance>0) AS outstanding_invoices,
+        COALESCE((SELECT json_agg(json_build_object('currency',x.currency,'amount',x.amount::text) ORDER BY x.currency) FROM (SELECT currency,sum(balance)::numeric(14,2) AS amount FROM invoice_balances GROUP BY currency HAVING sum(balance)>0) x),'[]'::json) AS outstanding_balances`,[actor.customer_id,ACTIVE_BOOKING_STATUSES]);
+    const [customer,upcoming]=await Promise.all([
+      db.query(`SELECT display_name,customer_type,business_name FROM public.customers WHERE id=$1`,[actor.customer_id]),
+      db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.capacity_reserved,b.quote_id,s.name AS service_name,s.service_family,
+          COALESCE(a.label,br.name) AS location,o.status AS order_status,
+          (SELECT count(*)::int FROM public.payments p WHERE p.service_order_id=o.id AND p.status='succeeded') AS succeeded_payments
+        FROM public.bookings b JOIN public.services s ON s.id=b.service_id LEFT JOIN public.customer_addresses a ON a.id=b.address_id AND a.customer_id=b.customer_id
+        LEFT JOIN public.branches br ON br.id=b.branch_id LEFT JOIN public.service_orders o ON o.booking_id=b.id AND o.customer_id=b.customer_id
+        WHERE b.customer_id=$1 AND b.status IN ('confirmed','in_service') AND b.requested_start>=now()-interval '12 hours' ORDER BY b.requested_start LIMIT 5`,[actor.customer_id])
+    ]);
+    const c=customer.rows[0]||{};
+    return json(res,200,{overview:r.rows[0],customer:{preferred_name:String(c.display_name||'').split(/\s+/)[0]||'',customer_type:c.customer_type,business_name:c.customer_type==='business'?c.business_name:null},
+      upcoming:upcoming.rows.map(({capacity_reserved,quote_id,succeeded_payments,order_status,...b})=>({...b,order_status,actions:bookingCapabilities({booking:{...b,capacity_reserved,quote_id},order:order_status?{status:order_status}:null,succeededPayments:succeeded_payments})}))});
+  }
+
+  if(method==='GET'&&path==='/api/customer/activity'){
+    requireCustomer(actor);
+    const r=await db.query(`SELECT * FROM (
+        SELECT 'booking' AS kind,e.created_at AS at,e.to_status AS status,b.id AS ref_id,b.booking_number AS reference,NULL::text AS extra FROM public.booking_events e JOIN public.bookings b ON b.id=e.booking_id WHERE b.customer_id=$1
+        UNION ALL SELECT 'service' AS kind,e.created_at,e.to_status,b.id,b.booking_number,NULL FROM public.service_order_events e JOIN public.service_orders o ON o.id=e.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE o.customer_id=$1
+        UNION ALL SELECT 'progress:'||e.source,e.created_at,e.to_status,b.id,b.booking_number,e.leg_type FROM public.service_progress_events e JOIN public.service_orders o ON o.id=e.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE o.customer_id=$1 AND NOT e.is_backfill
+        UNION ALL SELECT 'invoice',i.issued_at,i.status,i.id,i.invoice_number,NULL FROM public.invoices i WHERE i.customer_id=$1 AND i.status<>'draft'
+        UNION ALL SELECT 'payment',COALESCE(p.received_at,p.created_at),p.status,p.id,p.amount::text||' '||p.currency,NULL FROM public.payments p WHERE p.customer_id=$1
+        UNION ALL SELECT 'support',e.created_at,e.to_status,t.id,t.ticket_number,NULL FROM public.support_ticket_events e JOIN public.support_tickets t ON t.id=e.ticket_id WHERE t.customer_id=$1
+        UNION ALL SELECT 'quote',q.updated_at,q.status,q.id,q.quote_number,NULL FROM public.quotes q WHERE q.customer_id=$1
+      ) a ORDER BY at DESC LIMIT 25`,[actor.customer_id]);
+    const describe=row=>{
+      if(row.kind==='booking'||row.kind==='service')return {title:`${customerTrackingLabel(row.status)}`,section:'bookings'};
+      if(row.kind.startsWith('progress:'))return {title:progressLabel({source:row.kind.slice(9),to_status:row.status,leg_type:row.extra}),section:'tracking'};
+      if(row.kind==='invoice')return {title:`Invoice ${row.status==='paid'?'paid':row.status==='part_paid'?'part paid':row.status}`,section:'payments'};
+      if(row.kind==='payment')return {title:`Payment ${row.status}`,section:'payments'};
+      if(row.kind==='quote')return {title:`Quotation ${String(row.status).replace(/_/g,' ')}`,section:'quotes'};
+      return {title:`Support request ${String(row.status).replace(/_/g,' ')}`,section:'support'};
+    };
+    return json(res,200,{activity:r.rows.map(row=>({kind:row.kind.split(':')[0],at:row.at,status:row.status,reference:row.reference,ref_id:row.ref_id,...describe(row)}))});
+  }
+
+  const customerBookingCancellation=routeMatch(path,/^\/api\/customer\/bookings\/([0-9a-f-]{36})\/cancellation$/i);
+  if(method==='GET'&&customerBookingCancellation){
+    requireCustomer(actor);
+    const state=await customerBookingState(db,customerBookingCancellation[1],actor.customer_id,false);
+    const paid=await db.query(`SELECT currency,sum(amount)::numeric(14,2) AS amount FROM public.payments WHERE customer_id=$1 AND service_order_id=$2 AND status='succeeded' GROUP BY currency`,[actor.customer_id,state.order?.id||null]);
+    const cancel=state.capabilities.cancel;
+    return json(res,200,{booking_number:state.booking.booking_number,status:state.booking.status,eligible:cancel.allowed,route:cancel.route,reason:cancel.reason,
+      implications:{cancellation_fee:null,fee_note:'No cancellation fee is configured in MGT, so none is charged by the portal.',
+        payments_recorded:paid.rows,refund_note:paid.rowCount?'Payments are never refunded automatically. The finance team assesses refunds under the existing refund approval process.':'No payment has been recorded for this booking.',
+        capacity_released:state.booking.capacity_reserved===true,record_kept:'The booking is kept in your history with the status Cancelled. Nothing is deleted.'}});
+  }
+
+  const customerBookingModify=routeMatch(path,/^\/api\/customer\/bookings\/([0-9a-f-]{36})$/i);
+  if(method==='PATCH'&&customerBookingModify){
+    requireCustomer(actor);
+    const changes={};
+    if(body.customer_notes!==undefined){if(typeof body.customer_notes!=='string'||body.customer_notes.length>2000)throw new HttpError(400,'Instructions must be text no longer than 2000 characters.');changes.customer_notes=body.customer_notes.trim();}
+    if(body.address_id!==undefined){if(typeof body.address_id!=='string'||!UUID_RE.test(body.address_id))throw new HttpError(400,'Choose a valid address.');changes.address_id=body.address_id;}
+    if(!Object.keys(changes).length)throw new HttpError(400,'Nothing to change.');
+    const result=await transaction(async client=>{
+      await setActorContext(client,actor,'Customer updated booking details');
+      const state=await customerBookingState(client,customerBookingModify[1],actor.customer_id,true);
+      const allowedFields=state.capabilities.modify.fields;
+      for(const field of Object.keys(changes))if(!allowedFields.includes(field))throw new HttpError(409,field==='address_id'?'The service address can no longer be changed for this booking. Contact support for help.':'This booking can no longer be changed in the portal. Contact support for help.','modification_not_allowed');
+      const old=state.booking;
+      if(changes.address_id){
+        const a=await client.query(`SELECT id,zone_id FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 AND archived_at IS NULL`,[changes.address_id,actor.customer_id]);
+        if(!a.rowCount)throw new HttpError(404,'Address not found.');
+        if(old.fulfilment_mode==='collection_delivery'||(old.fulfilment_mode==='onsite'&&!old.branch_id)){
+          if(!a.rows[0].zone_id)throw new HttpError(409,'The selected address is not assigned to an active service zone.');
+          const covered=await client.query(`SELECT 1 FROM public.service_zone_availability sza JOIN public.service_zones z ON z.id=sza.zone_id WHERE sza.zone_id=$1 AND sza.service_id=$2 AND sza.fulfilment_mode=$3 AND sza.is_enabled AND z.is_active`,[a.rows[0].zone_id,old.service_id,old.fulfilment_mode]);
+          if(!covered.rowCount)throw new HttpError(409,'The selected address is outside the active service coverage for this booking.');
+        }
+      }
+      const changed=Object.keys(changes).filter(k=>changes[k]!==(old[k]??''));
+      if(!changed.length)return {id:old.id,booking_number:old.booking_number,customer_notes:old.customer_notes,address_id:old.address_id,unchanged:true};
+      const r=await client.query(`UPDATE public.bookings SET customer_notes=COALESCE($1,customer_notes),address_id=COALESCE($2,address_id),updated_at=now() WHERE id=$3 AND customer_id=$4 RETURNING id,booking_number,status,customer_notes,address_id,updated_at`,
+        [changes.customer_notes??null,changes.address_id??null,old.id,actor.customer_id]);
+      const ev=await client.query(`INSERT INTO public.booking_events(booking_id,from_status,to_status,actor_id,reason,event_data) VALUES($1,$2,$2,$3,'Customer updated booking details',$4::jsonb) RETURNING id`,[old.id,old.status,actor.id,JSON.stringify({changed_fields:changed})]);
+      await audit(client,actor,'booking.modified','booking',old.id,Object.fromEntries(changed.map(k=>[k,old[k]])),Object.fromEntries(changed.map(k=>[k,r.rows[0][k]])),'Customer updated booking details');
+      await enqueueNotification(client,{customerId:actor.customer_id,template:'booking_updated',eventType:'booking.modified',eventId:ev.rows[0].id,payload:{booking_id:old.id,booking_number:old.booking_number},key:`booking_event:${ev.rows[0].id}:modified`});
+      return r.rows[0];
+    });
+    return json(res,200,{booking:result});
+  }
+
+  const customerBookingReview=routeMatch(path,/^\/api\/customer\/bookings\/([0-9a-f-]{36})\/review$/i);
+  if(method==='POST'&&customerBookingReview){
+    requireCustomer(actor);
+    const rating=Number(body.rating);if(!Number.isInteger(rating)||rating<1||rating>5)throw new HttpError(400,'Choose a rating from 1 to 5.');
+    const comments=typeof body.comments==='string'?body.comments.trim().slice(0,2000):'';
+    const review=await transaction(async client=>{
+      const o=await client.query(`SELECT o.id,o.status,b.booking_number FROM public.service_orders o JOIN public.bookings b ON b.id=o.booking_id WHERE o.booking_id=$1 AND o.customer_id=$2`,[customerBookingReview[1],actor.customer_id]);
+      if(!o.rowCount)throw new HttpError(404,'Completed service not found.');
+      if(o.rows[0].status!=='completed')throw new HttpError(409,'You can review a service once it has been completed.');
+      const exists=await client.query(`SELECT 1 FROM public.customer_reviews WHERE service_order_id=$1`,[o.rows[0].id]);
+      if(exists.rowCount)throw new HttpError(409,'You have already reviewed this service.');
+      const r=await client.query(`INSERT INTO public.customer_reviews(service_order_id,customer_id,rating,comments) VALUES($1,$2,$3,$4) RETURNING id,rating,comments,created_at`,[o.rows[0].id,actor.customer_id,rating,comments]);
+      await audit(client,actor,'customer.review.created','customer_review',r.rows[0].id,null,{rating});
+      return r.rows[0];
+    });
+    return json(res,201,{review});
+  }
+
+  // ---------------------------------------------------------------- documents (owner-checked, never cached)
+  const customerDocument=routeMatch(path,/^\/api\/customer\/documents\/(invoice|receipt|quote|booking)\/([0-9a-f-]{36})$/i);
+  if(method==='GET'&&customerDocument){
+    requireCustomer(actor);
+    const [kind,id]=[customerDocument[1].toLowerCase(),customerDocument[2]];
+    const customer=(await db.query(`SELECT display_name,business_name,customer_type,billing_details FROM public.customers WHERE id=$1`,[actor.customer_id])).rows[0];
+    let html,name;
+    if(kind==='invoice'){
+      const r=await db.query(`SELECT i.*,o.order_number,b.booking_number,s.name AS service_name,
+          CASE WHEN i.status IN ('void','refunded') THEN 0 ELSE GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0) END::numeric(14,2) AS outstanding_balance
+        FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id AND o.customer_id=i.customer_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.services s ON s.id=b.service_id
+        WHERE i.id=$1 AND i.customer_id=$2 AND i.status<>'draft'`,[id,actor.customer_id]);
+      if(!r.rowCount)throw new HttpError(404,'Document not found.');
+      const payments=await db.query(`SELECT amount,status FROM public.payments WHERE invoice_id=$1 AND customer_id=$2`,[id,actor.customer_id]);
+      html=invoiceDocument({invoice:r.rows[0],customer,payments:payments.rows});name=r.rows[0].invoice_number;
+    }else if(kind==='receipt'){
+      const r=await db.query(`SELECT p.id,p.provider,p.provider_reference,p.amount,p.currency,p.status,p.received_at,i.invoice_number,o.order_number FROM public.payments p
+        JOIN public.service_orders o ON o.id=p.service_order_id AND o.customer_id=p.customer_id LEFT JOIN public.invoices i ON i.id=p.invoice_id AND i.customer_id=p.customer_id
+        WHERE p.id=$1 AND p.customer_id=$2 AND p.status IN ('succeeded','refunded')`,[id,actor.customer_id]);
+      if(!r.rowCount)throw new HttpError(404,'A receipt is available only for a confirmed payment.');
+      html=receiptDocument({payment:r.rows[0],customer});name=`receipt-${r.rows[0].id.slice(0,8)}`;
+    }else if(kind==='quote'){
+      const r=await db.query(`SELECT q.*,s.name AS service_name FROM public.quotes q JOIN public.services s ON s.id=q.service_id WHERE q.id=$1 AND q.customer_id=$2 AND q.status<>'draft'`,[id,actor.customer_id]);
+      if(!r.rowCount)throw new HttpError(404,'A quotation document is available once MGT has issued the quotation.');
+      html=quoteDocument({quote:r.rows[0],customer});name=r.rows[0].quote_number;
+    }else{
+      const r=await db.query(`SELECT b.*,s.name AS service_name,a.label AS address_label,br.name AS branch_name FROM public.bookings b JOIN public.services s ON s.id=b.service_id
+        LEFT JOIN public.customer_addresses a ON a.id=b.address_id AND a.customer_id=b.customer_id LEFT JOIN public.branches br ON br.id=b.branch_id WHERE b.id=$1 AND b.customer_id=$2`,[id,actor.customer_id]);
+      if(!r.rowCount)throw new HttpError(404,'Document not found.');
+      html=bookingConfirmationDocument({booking:r.rows[0],customer});name=r.rows[0].booking_number;
+    }
+    await audit(db,actor,'customer.document.viewed',`${kind}_document`,id,null,{kind});
+    return json(res,200,html,{'content-type':'text/html; charset=utf-8','content-disposition':`inline; filename="${String(name).replace(/[^A-Za-z0-9._-]/g,'')}.html"`,
+      'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",'cache-control':'no-store, private'});
+  }
+
+  const customerPaymentDetail=routeMatch(path,/^\/api\/customer\/payments\/([0-9a-f-]{36})$/i);
+  if(method==='GET'&&customerPaymentDetail){
+    requireCustomer(actor);
+    const p=await db.query(`SELECT p.id,p.provider,p.provider_reference,p.amount,p.currency,p.status,p.received_at,p.created_at,p.reversed_at,
+        i.id AS invoice_id,i.invoice_number,o.order_number,b.id AS booking_id,b.booking_number FROM public.payments p
+      JOIN public.service_orders o ON o.id=p.service_order_id AND o.customer_id=p.customer_id JOIN public.bookings b ON b.id=o.booking_id
+      LEFT JOIN public.invoices i ON i.id=p.invoice_id AND i.customer_id=p.customer_id WHERE p.id=$1 AND p.customer_id=$2`,[customerPaymentDetail[1],actor.customer_id]);
+    if(!p.rowCount)throw new HttpError(404,'Payment not found.');
+    const refunds=await db.query(`SELECT id,amount,status,provider_reference,created_at,updated_at FROM public.refunds WHERE payment_id=$1 ORDER BY created_at DESC`,[customerPaymentDetail[1]]);
+    return json(res,200,{payment:{...p.rows[0],receipt_available:['succeeded','refunded'].includes(p.rows[0].status)},refunds:refunds.rows});
+  }
+
+  // ---------------------------------------------------------------- sessions and account
+  if(method==='GET'&&path==='/api/customer/sessions'){
+    requireCustomer(actor);
+    const r=await db.query(`SELECT id,created_at,last_seen_at,expires_at,user_agent FROM public.auth_sessions WHERE user_id=$1 AND revoked_at IS NULL AND expires_at>now()
+      AND last_seen_at>now()-make_interval(mins=>$2::int) ORDER BY last_seen_at DESC LIMIT 50`,[actor.id,SESSION_IDLE_MINUTES]);
+    return json(res,200,{sessions:r.rows.map(s=>({id:s.id,created_at:s.created_at,last_seen_at:s.last_seen_at,expires_at:s.expires_at,device:describeUserAgent(s.user_agent),current:s.id===actor.session_id}))});
+  }
+  if(method==='POST'&&path==='/api/customer/sessions/revoke-others'){
+    requireCustomer(actor);
+    const r=await db.query(`UPDATE public.auth_sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL RETURNING id`,[actor.id,actor.session_id]);
+    await audit(db,actor,'auth.sessions.revoked_others','auth_user',actor.id,null,{revoked:r.rowCount});
+    return json(res,200,{revoked:r.rowCount});
+  }
+  const customerSessionRevoke=routeMatch(path,/^\/api\/customer\/sessions\/([0-9a-f-]{36})\/revoke$/i);
+  if(method==='POST'&&customerSessionRevoke){
+    requireCustomer(actor);
+    const r=await db.query(`UPDATE public.auth_sessions SET revoked_at=now() WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL RETURNING id`,[customerSessionRevoke[1],actor.id]);
+    if(!r.rowCount)throw new HttpError(404,'Session not found.');
+    await audit(db,actor,'auth.session.revoked','auth_session',r.rows[0].id,null,{current:r.rows[0].id===actor.session_id});
+    if(r.rows[0].id===actor.session_id)res.setHeader('set-cookie',cookieHeader('',0));
+    return json(res,200,{revoked:true,signed_out:r.rows[0].id===actor.session_id});
+  }
+  if(method==='POST'&&path==='/api/customer/account/closure-request'){
+    requireCustomer(actor);
+    const reason=typeof body.reason==='string'?body.reason.trim().slice(0,2000):'';
+    const ticket=await transaction(async client=>{
+      const number=`MGT-SUP-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      await client.query('SAVEPOINT mgt_closure_request');
+      let t;
+      try{
+        t=await client.query(`INSERT INTO public.support_tickets(ticket_number,customer_id,category,subject,request_type,requested_resolution) VALUES($1,$2,'account_closure','Account closure request','account_closure','Close my MGT customer account') RETURNING id,ticket_number,category,subject,status,request_type,created_at,updated_at`,[number,actor.customer_id]);
+        await client.query('RELEASE SAVEPOINT mgt_closure_request');
+      }catch(error){await client.query('ROLLBACK TO SAVEPOINT mgt_closure_request');if(error.code==='23505')throw new HttpError(409,'You already have an open account closure request. Our team will contact you.','closure_already_requested');throw error;}
+      await client.query(`INSERT INTO public.support_messages(ticket_id,customer_id,author_type,author_user_id,body) VALUES($1,$2,'customer',$3,$4)`,[t.rows[0].id,actor.customer_id,actor.id,`Please close my account.${reason?`\n\nReason: ${reason}`:''}`]);
+      await client.query(`INSERT INTO public.support_ticket_events(ticket_id,customer_id,from_status,to_status,actor_type,actor_user_id,reason) VALUES($1,$2,NULL,'open','customer',$3,'Customer requested account closure')`,[t.rows[0].id,actor.customer_id,actor.id]);
+      await audit(client,actor,'customer.account_closure.requested','support_ticket',t.rows[0].id,null,{ticket_number:number});
+      await notifySupportStaff(null,t.rows[0].id,number,'Account closure request');
+      return t.rows[0];
+    });
+    return json(res,201,{ticket,retention_note:'Your account stays active until our team confirms the closure. Booking, invoice and payment records are kept for the period the law requires even after closure.'});
+  }
+
+  // ---------------------------------------------------------------- complaints and rework requests
+  if(method==='GET'&&path==='/api/customer/complaints'){
+    requireCustomer(actor);
+    const r=await db.query(`SELECT c.id,c.request_kind,c.category,c.status,c.description,c.requested_resolution,c.created_at,c.updated_at,c.resolved_at,
+        CASE WHEN c.status IN ('resolved','rejected') THEN c.resolution ELSE '' END AS resolution,
+        b.id AS booking_id,b.booking_number,o.order_number,t.id AS ticket_id,t.ticket_number,
+        (SELECT r.status FROM public.rework_tasks r WHERE r.complaint_id=c.id ORDER BY r.created_at DESC LIMIT 1) AS rework_status
+      FROM public.complaints c JOIN public.service_orders o ON o.id=c.service_order_id AND o.customer_id=c.customer_id JOIN public.bookings b ON b.id=o.booking_id
+      LEFT JOIN public.support_tickets t ON t.complaint_id=c.id AND t.customer_id=c.customer_id
+      WHERE c.customer_id=$1 ORDER BY c.created_at DESC LIMIT 100`,[actor.customer_id]);
+    return json(res,200,{complaints:r.rows});
+  }
+  if(method==='POST'&&path==='/api/customer/complaints'){
+    requireCustomer(actor);
+    const kind=requiredString(body.kind,'Request type',20);
+    if(!['complaint','rework_request'].includes(kind))throw new HttpError(400,'Choose complaint or rework request.');
+    const category=requiredString(body.category,'Category',60);
+    if(!COMPLAINT_CATEGORIES[kind].includes(category))throw new HttpError(400,'Unsupported category for this request.');
+    const description=requiredString(body.description,'Description',8000);
+    const requested=typeof body.requested_resolution==='string'?body.requested_resolution.trim().slice(0,2000):'';
+    const bookingId=requiredString(body.booking_id,'Related booking',64);
+    if(!UUID_RE.test(bookingId))throw new HttpError(400,'Choose a valid booking.');
+    const created=await transaction(async client=>{
+      const o=await client.query(`SELECT o.id,o.status,o.service_family,b.id AS booking_id,b.booking_number,b.status AS booking_status FROM public.bookings b
+        LEFT JOIN public.service_orders o ON o.booking_id=b.id AND o.customer_id=b.customer_id WHERE b.id=$1 AND b.customer_id=$2`,[bookingId,actor.customer_id]);
+      if(!o.rowCount)throw new HttpError(404,'Related booking not found.');
+      const order=o.rows[0];
+      if(!order.id)throw new HttpError(409,'This booking has not started yet, so there is no service to complain about. Raise a support request instead.','no_service_order');
+      if(kind==='rework_request'&&!['ready','completed'].includes(order.status))throw new HttpError(409,'Rework can be requested once the service is ready or completed.','rework_not_available');
+      if(kind==='rework_request'&&order.service_family==='laundry'&&category==='cleaning_quality')throw new HttpError(400,'Choose a laundry rework category for a laundry service.');
+      if(kind==='rework_request'&&order.service_family==='cleaning'&&['laundry_quality','missing_or_damaged_item'].includes(category))throw new HttpError(400,'Choose a cleaning rework category for a cleaning service.');
+      const c=await client.query(`INSERT INTO public.complaints(service_order_id,booking_id,customer_id,category,description,request_kind,requested_resolution) VALUES($1,$2,$3,$4,$5,$6,$7)
+        RETURNING id,request_kind,category,status,created_at`,[order.id,order.booking_id,actor.customer_id,category,description,kind,requested]);
+      await client.query(`INSERT INTO public.complaint_events(complaint_id,customer_id,from_status,to_status,actor_type,actor_user_id) VALUES($1,$2,NULL,'open','customer',$3)`,[c.rows[0].id,actor.customer_id,actor.id]);
+      // Internal priority is a server rule, never a customer choice.
+      const priority=['damage','missing_item','missing_or_damaged_item'].includes(category)?'high':'normal';
+      const number=`MGT-SUP-${Date.now().toString(36).toUpperCase()}-${randomBytes(3).toString('hex').toUpperCase()}`;
+      const subject=`${kind==='complaint'?'Complaint':'Rework request'}: ${category.replace(/_/g,' ')} (${order.booking_number})`;
+      const t=await client.query(`INSERT INTO public.support_tickets(ticket_number,customer_id,booking_id,service_order_id,category,subject,priority,request_type,requested_resolution,complaint_id)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,ticket_number,status`,[number,actor.customer_id,order.booking_id,order.id,kind==='complaint'?'complaint':'rework',subject.slice(0,180),priority,kind==='complaint'?'complaint':'rework',requested,c.rows[0].id]);
+      await client.query(`INSERT INTO public.support_messages(ticket_id,customer_id,author_type,author_user_id,body) VALUES($1,$2,'customer',$3,$4)`,[t.rows[0].id,actor.customer_id,actor.id,requested?`${description}\n\nRequested resolution: ${requested}`:description]);
+      await client.query(`INSERT INTO public.support_ticket_events(ticket_id,customer_id,from_status,to_status,actor_type,actor_user_id,reason) VALUES($1,$2,NULL,'open','customer',$3,$4)`,[t.rows[0].id,actor.customer_id,actor.id,kind==='complaint'?'Customer submitted a complaint':'Customer requested rework']);
+      await audit(client,actor,kind==='complaint'?'complaint.submitted':'rework.requested','complaint',c.rows[0].id,null,{category,booking_id:order.booking_id,ticket_id:t.rows[0].id});
+      await notifySupportStaff(order.booking_id,t.rows[0].id,number,subject);
+      return {complaint:c.rows[0],ticket:t.rows[0]};
+    });
+    return json(res,201,created);
+  }
+
+  if(method==='POST'&&path==='/api/customer/notifications/read-all'){
+    requireCustomer(actor);
+    const r=await db.query(`UPDATE public.notifications SET read_at=now(),updated_at=now() WHERE customer_id=$1 AND channel='in_app' AND read_at IS NULL RETURNING id`,[actor.customer_id]);
+    return json(res,200,{marked_read:r.rowCount});
+  }
+
+  // ---------------------------------------------------------------- staff: complaint decisions
+  if(method==='GET'&&path==='/api/ops/complaints'){
+    requirePermission(actor,'customer.support');
+    const r=await db.query(`SELECT c.id,c.request_kind,c.category,c.status,c.description,c.requested_resolution,c.resolution,c.created_at,c.updated_at,
+        b.booking_number,b.branch_id,o.order_number,o.service_family,cu.display_name AS customer_name,t.id AS ticket_id,t.ticket_number,
+        (SELECT r.status FROM public.rework_tasks r WHERE r.complaint_id=c.id ORDER BY r.created_at DESC LIMIT 1) AS rework_status
+      FROM public.complaints c JOIN public.service_orders o ON o.id=c.service_order_id JOIN public.bookings b ON b.id=o.booking_id JOIN public.customers cu ON cu.id=c.customer_id
+      LEFT JOIN public.support_tickets t ON t.complaint_id=c.id
+      WHERE $1::boolean OR b.branch_id IS NULL OR b.branch_id=ANY($2::uuid[]) ORDER BY c.status IN ('resolved','rejected'),c.created_at DESC LIMIT 200`,[actor.global_permissions.has('customer.support'),actor.branch_ids||[]]);
+    return json(res,200,{complaints:r.rows});
+  }
+  const opsComplaint=routeMatch(path,/^\/api\/ops\/complaints\/([0-9a-f-]{36})$/i);
+  if(method==='PATCH'&&opsComplaint){
+    requirePermission(actor,'customer.support');
+    const status=requiredString(body.status,'Status',30);
+    if(!['investigating','awaiting_customer','resolved','rejected','reopened'].includes(status))throw new HttpError(400,'Unsupported complaint status.');
+    const note=typeof body.customer_note==='string'?body.customer_note.trim().slice(0,2000):'';
+    if(['resolved','rejected'].includes(status)&&!note)throw new HttpError(400,'Explain the outcome to the customer before resolving or rejecting.');
+    const openRework=body.open_rework===true;
+    const result=await transaction(async client=>{
+      await setActorContext(client,actor,`Complaint moved to ${status}`);
+      const q=await client.query(`SELECT c.*,b.branch_id,b.booking_number,o.service_family FROM public.complaints c JOIN public.service_orders o ON o.id=c.service_order_id JOIN public.bookings b ON b.id=o.booking_id WHERE c.id=$1 FOR UPDATE OF c`,[opsComplaint[1]]);
+      if(!q.rowCount)throw new HttpError(404,'Complaint not found.');
+      const old=q.rows[0];
+      if(old.branch_id&&!actor.global_permissions.has('customer.support'))ensureBranchAccess(actor,old.branch_id);
+      if(openRework){
+        const familyPermission=old.service_family==='laundry'?'laundry.manage':'cleaning.manage';
+        // Rework is operational work: it needs the family's operations permission, not just booking or support rights.
+        if(!actor.permissions.has(familyPermission))throw new HttpError(403,'Opening rework needs operational authority for this service family.');
+      }
+      const r=await client.query(`UPDATE public.complaints SET status=$1,resolution=CASE WHEN $1 IN ('resolved','rejected') THEN $2 ELSE resolution END,
+          resolved_by=CASE WHEN $1 IN ('resolved','rejected') THEN $3::uuid ELSE resolved_by END,resolved_at=CASE WHEN $1 IN ('resolved','rejected') THEN now() ELSE resolved_at END,updated_at=now()
+        WHERE id=$4 RETURNING id,status,resolution,resolved_at`,[status,note,actor.staff_id,old.id]);
+      const ev=await client.query(`INSERT INTO public.complaint_events(complaint_id,customer_id,from_status,to_status,actor_type,actor_staff_id,customer_note) VALUES($1,$2,$3,$4,'staff',$5,$6) RETURNING id`,[old.id,old.customer_id,old.status,status,actor.staff_id,note]);
+      let rework=null;
+      if(openRework)rework=(await client.query(`INSERT INTO public.rework_tasks(service_order_id,complaint_id,reason) VALUES($1,$2,$3) RETURNING id,status`,[old.service_order_id,old.id,note||`Approved after ${old.request_kind.replace('_',' ')} review`])).rows[0];
+      await audit(client,actor,'complaint.status_changed','complaint',old.id,{status:old.status},{status,rework_task_id:rework?.id||null},note);
+      await enqueueNotification(client,{customerId:old.customer_id,template:'complaint_status_changed',eventType:'complaint.status_changed',eventId:old.id,payload:{status,booking_id:old.booking_id,booking_number:old.booking_number},key:`complaint_event:${ev.rows[0].id}:customer`});
+      return {complaint:r.rows[0],rework};
+    });
+    return json(res,200,result);
   }
 
   if (method === 'GET' && path === '/api/customer/profile') {
     requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403,'Customer account required.');
-    const r = await db.query(`SELECT id,display_name,email,phone,business_name,customer_type,communication_preferences FROM public.customers WHERE id=$1 AND status='active'`,[actor.customer_id]);
-    return json(res,200,{customer:r.rows[0] || null});
+    const r = await db.query(`SELECT c.id,c.display_name,c.email,c.phone,c.business_name,c.customer_type,c.communication_preferences,c.billing_details,c.created_at,
+        u.email AS sign_in_email,u.email_verified_at IS NOT NULL AS email_verified,u.password_changed_at,u.last_login_at
+      FROM public.customers c JOIN public.auth_users u ON u.customer_id=c.id AND u.id=$2 WHERE c.id=$1 AND c.status='active'`,[actor.customer_id,actor.id]);
+    return json(res,200,{customer:r.rows[0] || null,
+      business_accounts:{multi_user_membership:false,note:'Each MGT customer account has one sign-in. Shared access for several staff of one business is not available yet; contact support to add authorised contacts to your records.'}});
   }
   if (method === 'PUT' && path === '/api/customer/profile') {
     requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403,'Customer account required.');
@@ -578,19 +943,28 @@ async function routes(req, res, url, path, method, body, actor) {
     const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0,40) : '';
     const preferences=body.communication_preferences&&typeof body.communication_preferences==='object'&&!Array.isArray(body.communication_preferences)?body.communication_preferences:{};
     for(const [key,value] of Object.entries(preferences))if(!['email','sms','whatsapp','in_app'].includes(key)||typeof value!=='boolean')throw new HttpError(400,'Communication preferences must contain supported boolean values.');
+    // In-app notifications record service-critical events and cannot be switched off.
+    if(preferences.in_app===false)throw new HttpError(400,'In-app notifications record important service updates and cannot be turned off.');
+    if(body.email!==undefined&&String(body.email).trim().toLowerCase()!==String(actor.email).toLowerCase())throw new HttpError(409,'Changing your sign-in email requires a verified email-change workflow. Please contact customer support until email verification is available.','verification_required');
+    let billing;try{billing=body.billing_details===undefined?undefined:billingDetails(body.billing_details);}catch(error){throw new HttpError(400,error.message,'invalid_billing_details');}
     const updated=await transaction(async client=>{
-      const old=await client.query(`SELECT id,display_name,phone,communication_preferences FROM public.customers WHERE id=$1 AND status='active' FOR UPDATE`,[actor.customer_id]);
+      const old=await client.query(`SELECT id,display_name,phone,communication_preferences,customer_type,business_name,billing_details FROM public.customers WHERE id=$1 AND status='active' FOR UPDATE`,[actor.customer_id]);
       if(!old.rowCount)throw new HttpError(404,'Customer profile not found.');
       if(phone!==(old.rows[0].phone||''))throw new HttpError(409,'Changing your phone number requires a verified phone-change workflow. Please contact customer support until verification delivery is configured.');
-      const r=await client.query(`UPDATE public.customers SET display_name=$1,phone=$2,communication_preferences=communication_preferences || $3::jsonb,updated_at=now()
-        WHERE id=$4 AND status='active' RETURNING id,display_name,email,phone,business_name,customer_type,communication_preferences`,[displayName,phone,JSON.stringify(preferences),actor.customer_id]);
+      const isBusiness=old.rows[0].customer_type==='business';
+      if(!isBusiness&&(body.business_name!==undefined&&body.business_name!==null&&body.business_name!==''||billing&&Object.keys(billing).length))throw new HttpError(409,'Business details apply to business accounts. Contact support to convert a personal account.','not_business_account');
+      const businessName=isBusiness&&body.business_name!==undefined?requiredString(body.business_name,'Business name',160):old.rows[0].business_name;
+      const r=await client.query(`UPDATE public.customers SET display_name=$1,phone=$2,communication_preferences=communication_preferences || $3::jsonb,business_name=$5,billing_details=COALESCE($6::jsonb,billing_details),updated_at=now()
+        WHERE id=$4 AND status='active' RETURNING id,display_name,email,phone,business_name,customer_type,communication_preferences,billing_details`,[displayName,phone,JSON.stringify(preferences),actor.customer_id,businessName,isBusiness&&billing!==undefined?JSON.stringify(billing):null]);
       await audit(client,actor,'customer.profile.updated','customer',actor.customer_id,old.rows[0],r.rows[0]);return r.rows[0];
     });
     return json(res,200,{customer:updated});
   }
   if (method === 'GET' && path === '/api/customer/addresses') {
     requireActor(actor); if (actor.account_type !== 'customer') throw new HttpError(403,'Customer account required.');
-    const r = await db.query(`SELECT id,label,address,zone_id,access_instructions,is_default FROM public.customer_addresses WHERE customer_id=$1 ORDER BY is_default DESC,created_at`,[actor.customer_id]);
+    const r = await db.query(`SELECT a.id,a.label,a.address,a.zone_id,z.name AS zone_name,a.access_instructions,a.is_default,
+        (EXISTS(SELECT 1 FROM public.bookings b WHERE b.address_id=a.id) OR EXISTS(SELECT 1 FROM public.quotes q WHERE q.address_id=a.id)) AS used_by_records
+      FROM public.customer_addresses a LEFT JOIN public.service_zones z ON z.id=a.zone_id WHERE a.customer_id=$1 AND a.archived_at IS NULL ORDER BY a.is_default DESC,a.created_at`,[actor.customer_id]);
     return json(res,200,{addresses:r.rows});
   }
   if (method === 'POST' && path === '/api/customer/addresses') {
@@ -618,7 +992,7 @@ async function routes(req, res, url, path, method, body, actor) {
     if(zoneId){const z=await db.query(`SELECT id FROM public.service_zones WHERE id=$1 AND is_active`,[zoneId]);if(!z.rowCount)throw new HttpError(400,'Selected service zone is not active.');}
     const updated=await transaction(async client=>{
       await client.query(`SELECT id FROM public.customers WHERE id=$1 FOR UPDATE`,[actor.customer_id]);
-      const old=await client.query(`SELECT * FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 FOR UPDATE`,[customerAddressRoute[1],actor.customer_id]);
+      const old=await client.query(`SELECT * FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 AND archived_at IS NULL FOR UPDATE`,[customerAddressRoute[1],actor.customer_id]);
       if(!old.rowCount)throw new HttpError(404,'Address not found.');
       const referenced=await client.query(`SELECT EXISTS(SELECT 1 FROM public.bookings WHERE address_id=$1) OR EXISTS(SELECT 1 FROM public.quotes WHERE address_id=$1) AS used`,[customerAddressRoute[1]]);
       if(referenced.rows[0].used)throw new HttpError(409,'This address is referenced by a booking or quotation. Add a new address to preserve historical service records.');
@@ -629,12 +1003,34 @@ async function routes(req, res, url, path, method, body, actor) {
     });
     return json(res,200,{address:updated});
   }
+  // Phase 6: "remove" archives the address. Rows are never deleted, so a booking or quote that used it
+  // keeps its address; an address an active booking or quote still depends on cannot be removed.
+  const customerAddressArchive=routeMatch(path,/^\/api\/customer\/addresses\/([0-9a-f-]{36})\/archive$/i);
+  if(method==='POST'&&customerAddressArchive){
+    requireCustomer(actor);
+    const archived=await transaction(async client=>{
+      await client.query(`SELECT id FROM public.customers WHERE id=$1 FOR UPDATE`,[actor.customer_id]);
+      const old=await client.query(`SELECT * FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 AND archived_at IS NULL FOR UPDATE`,[customerAddressArchive[1],actor.customer_id]);
+      if(!old.rowCount)throw new HttpError(404,'Address not found.');
+      const active=await client.query(`SELECT EXISTS(SELECT 1 FROM public.bookings WHERE address_id=$1 AND status=ANY($2::text[])) OR EXISTS(SELECT 1 FROM public.quotes WHERE address_id=$1 AND status IN ('draft','issued','awaiting_approval','approved')) AS busy`,[old.rows[0].id,ACTIVE_BOOKING_STATUSES]);
+      if(active.rows[0].busy)throw new HttpError(409,'This address is used by an active booking or quotation. You can remove it once that service is finished.','address_in_use');
+      const r=await client.query(`UPDATE public.customer_addresses SET archived_at=now(),is_default=false,updated_at=now() WHERE id=$1 AND customer_id=$2 RETURNING id,archived_at`,[old.rows[0].id,actor.customer_id]);
+      let newDefault=null;
+      if(old.rows[0].is_default){
+        const next=await client.query(`SELECT id FROM public.customer_addresses WHERE customer_id=$1 AND archived_at IS NULL ORDER BY created_at LIMIT 1`,[actor.customer_id]);
+        if(next.rowCount){await client.query(`UPDATE public.customer_addresses SET is_default=true,updated_at=now() WHERE id=$1 AND customer_id=$2`,[next.rows[0].id,actor.customer_id]);newDefault=next.rows[0].id;}
+      }
+      await audit(client,actor,'customer.address.archived','customer_address',old.rows[0].id,old.rows[0],{archived_at:r.rows[0].archived_at,new_default:newDefault});
+      return {...r.rows[0],new_default:newDefault};
+    });
+    return json(res,200,{address:archived});
+  }
   const customerAddressDefault=routeMatch(path,/^\/api\/customer\/addresses\/([0-9a-f-]+)\/default$/i);
   if(method==='POST'&&customerAddressDefault){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     const address=await transaction(async client=>{
       await client.query(`SELECT id FROM public.customers WHERE id=$1 FOR UPDATE`,[actor.customer_id]);
-      const owned=await client.query(`SELECT id FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 FOR UPDATE`,[customerAddressDefault[1],actor.customer_id]);
+      const owned=await client.query(`SELECT id FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 AND archived_at IS NULL FOR UPDATE`,[customerAddressDefault[1],actor.customer_id]);
       if(!owned.rowCount)throw new HttpError(404,'Address not found.');
       await client.query(`UPDATE public.customer_addresses SET is_default=false,updated_at=now() WHERE customer_id=$1 AND is_default`,[actor.customer_id]);
       const r=await client.query(`UPDATE public.customer_addresses SET is_default=true,updated_at=now() WHERE id=$1 AND customer_id=$2 RETURNING id,label,address,zone_id,access_instructions,is_default`,[customerAddressDefault[1],actor.customer_id]);
@@ -664,16 +1060,40 @@ async function routes(req, res, url, path, method, body, actor) {
       WHERE b.id=$1 AND b.customer_id=$2`,[id,actor.customer_id]);
     if(!booking.rowCount)throw new HttpError(404,'Booking not found.');
     const b=booking.rows[0];
-    const [bookingEvents,orderEvents,fulfilment]=await Promise.all([
-      db.query(`SELECT from_status,to_status,reason,created_at FROM public.booking_events WHERE booking_id=$1 ORDER BY created_at`,[id]),
-      b.service_order_id?db.query(`SELECT from_status,to_status,reason,created_at FROM public.service_order_events WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]},
-      b.service_order_id?db.query(`SELECT leg_type,status,scheduled_start,scheduled_end,completed_at FROM public.fulfilment_legs WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]}
+    const [bookingEvents,orderEvents,fulfilment,progress,review,state]=await Promise.all([
+      db.query(`SELECT from_status,to_status,reason,event_data,created_at FROM public.booking_events WHERE booking_id=$1 ORDER BY created_at`,[id]),
+      b.service_order_id?db.query(`SELECT from_status,to_status,created_at FROM public.service_order_events WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]},
+      b.service_order_id?db.query(`SELECT leg_type,status,scheduled_start,scheduled_end,completed_at,updated_at FROM public.fulfilment_legs WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]},
+      b.service_order_id?db.query(`SELECT source,leg_type,from_status,to_status,is_backfill,created_at FROM public.service_progress_events WHERE service_order_id=$1 ORDER BY created_at`,[b.service_order_id]):{rows:[]},
+      b.service_order_id?db.query(`SELECT rating,comments,created_at FROM public.customer_reviews WHERE service_order_id=$1 AND customer_id=$2`,[b.service_order_id,actor.customer_id]):{rows:[]},
+      customerBookingState(db,id,actor.customer_id,false)
     ]);
-    const timeline=[...bookingEvents.rows.map(e=>({...e,source:'booking'})),...orderEvents.rows.map(e=>({...e,source:'service_order'}))]
-      .sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime())
-      .map(({from_status,to_status,created_at,source})=>({from_status,to_status,display_status:customerTrackingLabel(to_status),created_at,source}));
-    if(customerBookingDetail[2])return json(res,200,{booking:{id:b.id,booking_number:b.booking_number,status:b.status,service_name:b.service_name,order_number:b.order_number,order_status:b.order_status},timeline,fulfilment:fulfilment.rows});
-    return json(res,200,{booking:b,timeline,fulfilment:fulfilment.rows});
+    // Measured weight and item count are recorded on the laundry job, which customers cannot read
+    // directly (it carries staff intake notes). Only these two figures are projected, for an order
+    // whose ownership was verified above.
+    let intake=null;
+    if(b.service_order_id&&b.service_family==='laundry'){
+      const j=await asSystem(c=>c.query(`SELECT j.measured_weight_kg,(SELECT COALESCE(sum(quantity),0)::int FROM public.laundry_items li WHERE li.laundry_job_id=j.id) AS item_count,j.inspected_at
+        FROM public.laundry_jobs j JOIN public.service_orders o ON o.id=j.service_order_id WHERE j.service_order_id=$1 AND o.customer_id=$2`,[b.service_order_id,actor.customer_id]));
+      if(j.rowCount)intake={measured_weight_kg:j.rows[0].measured_weight_kg,item_count:j.rows[0].item_count,recorded:j.rows[0].measured_weight_kg!==null||j.rows[0].item_count>0};
+    }
+    const timeline=[...bookingEvents.rows.map(e=>({from_status:e.from_status,to_status:e.to_status,display_status:e.from_status===e.to_status?(e.event_data?.changed_fields?'Booking details updated':e.event_data?.new_slot_id?'Booking rescheduled':customerTrackingLabel(e.to_status)):customerTrackingLabel(e.to_status),created_at:e.created_at,source:'booking',kind:'recorded'})),
+      ...orderEvents.rows.map(e=>({from_status:e.from_status,to_status:e.to_status,display_status:customerTrackingLabel(e.to_status),created_at:e.created_at,source:'service_order',kind:'recorded'})),
+      ...progress.rows.map(e=>({from_status:e.from_status,to_status:e.to_status,display_status:progressLabel(e),created_at:e.created_at,source:e.source,leg_type:e.leg_type,kind:e.is_backfill?'stage_when_tracking_began':'recorded'}))]
+      .sort((x,y)=>new Date(x.created_at).getTime()-new Date(y.created_at).getTime());
+    const jobStage=[...progress.rows].reverse().find(e=>e.source!=='fulfilment_leg');
+    const scheduled=[...(b.requested_start&&['confirmed','in_service'].includes(b.status)?[{label:'Scheduled appointment',start:b.requested_start,end:b.requested_end}]:[]),
+      ...fulfilment.rows.filter(l=>l.scheduled_start&&!['completed','cancelled','failed'].includes(l.status)).map(l=>({label:`${progressLabel({source:'fulfilment_leg',leg_type:l.leg_type,to_status:'scheduled'})}`,start:l.scheduled_start,end:l.scheduled_end}))];
+    const latest=timeline[timeline.length-1];
+    const tracking={current:latest?{label:latest.display_status,at:latest.created_at}:{label:customerTrackingLabel(b.status),at:b.created_at},
+      milestones:timeline,scheduled,intake,
+      next_step:['cancelled','declined','no_show','closed','fulfilled'].includes(b.status)?null:jobStage?nextExpectedStep(b.service_family,jobStage.to_status):null,
+      eta:null,eta_note:'MGT does not publish estimated completion times. Scheduled times above are appointments, not live tracking.',
+      live_location:false};
+    const fulfilmentView=fulfilment.rows.map(l=>({leg_type:l.leg_type,status:l.status,label:progressLabel({source:'fulfilment_leg',leg_type:l.leg_type,to_status:l.status}),scheduled_start:l.scheduled_start,scheduled_end:l.scheduled_end,completed_at:l.completed_at}));
+    if(customerBookingDetail[2])return json(res,200,{booking:{id:b.id,booking_number:b.booking_number,status:b.status,service_name:b.service_name,service_family:b.service_family,fulfilment_mode:b.fulfilment_mode,order_number:b.order_number,order_status:b.order_status},timeline,fulfilment:fulfilmentView,tracking});
+    return json(res,200,{booking:b,timeline,fulfilment:fulfilmentView,tracking,actions:state.capabilities,review:review.rows[0]||null,
+      documents:{booking_confirmation:`/api/customer/documents/booking/${b.id}`,quote:b.quote_id&&b.quote_status!=='draft'?`/api/customer/documents/quote/${b.quote_id}`:null}});
   }
 
   const customerInvoiceDetail=routeMatch(path,/^\/api\/customer\/invoices\/([0-9a-f-]+)$/i);
@@ -682,10 +1102,11 @@ async function routes(req, res, url, path, method, body, actor) {
     const r=await db.query(`SELECT i.id,i.invoice_number,i.service_order_id,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,
       o.order_number,b.booking_number,s.name AS service_name,
       COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0)::numeric(14,2) AS amount_paid,
-      GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0)::numeric(14,2) AS outstanding_balance
+      CASE WHEN i.status IN ('void','refunded') THEN 0 ELSE GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0) END::numeric(14,2) AS outstanding_balance,
+      b.id AS booking_id
       FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id AND o.customer_id=i.customer_id
       JOIN public.bookings b ON b.id=o.booking_id AND b.customer_id=i.customer_id JOIN public.services s ON s.id=b.service_id
-      WHERE i.id=$1 AND i.customer_id=$2`,[customerInvoiceDetail[1],actor.customer_id]);
+      WHERE i.id=$1 AND i.customer_id=$2 AND i.status<>'draft'`,[customerInvoiceDetail[1],actor.customer_id]);
     if(!r.rowCount)throw new HttpError(404,'Invoice not found.');
     const payments=await db.query(`SELECT id,provider,provider_reference,amount,currency,status,received_at,created_at FROM public.payments WHERE invoice_id=$1 AND customer_id=$2 ORDER BY created_at DESC`,[customerInvoiceDetail[1],actor.customer_id]);
     const refunds=await db.query(`SELECT r.id,r.amount,r.reason,r.status,r.created_at,r.updated_at FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id WHERE p.invoice_id=$1 AND p.customer_id=$2 ORDER BY r.created_at DESC`,[customerInvoiceDetail[1],actor.customer_id]);
@@ -716,16 +1137,17 @@ async function routes(req, res, url, path, method, body, actor) {
 
   if(method==='GET'&&path==='/api/customer/support'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const r=await db.query(`SELECT t.id,t.ticket_number,t.category,t.subject,t.status,t.priority,t.booking_id,t.service_order_id,t.invoice_id,t.created_at,t.updated_at,
-      (SELECT count(*)::int FROM public.support_messages m WHERE m.ticket_id=t.id AND m.is_internal=false) AS message_count
-      FROM public.support_tickets t WHERE t.customer_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor.customer_id]);
+    const r=await db.query(`SELECT t.id,t.ticket_number,t.category,t.subject,t.status,t.booking_id,t.service_order_id,t.invoice_id,t.request_type,t.complaint_id,t.created_at,t.updated_at,
+      b.booking_number,(SELECT count(*)::int FROM public.support_messages m WHERE m.ticket_id=t.id AND m.is_internal=false) AS message_count,
+      (SELECT m.author_type FROM public.support_messages m WHERE m.ticket_id=t.id AND m.is_internal=false ORDER BY m.created_at DESC LIMIT 1) AS last_author
+      FROM public.support_tickets t LEFT JOIN public.bookings b ON b.id=t.booking_id AND b.customer_id=t.customer_id WHERE t.customer_id=$1 ORDER BY t.updated_at DESC LIMIT 100`,[actor.customer_id]);
     return json(res,200,{tickets:r.rows});
   }
   if(method==='POST'&&path==='/api/customer/support'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     const category=requiredString(body.category,'Category',40),subject=requiredString(body.subject,'Subject',180),message=requiredString(body.message,'Message',8000);
-    const allowed=['booking','rescheduling','cancellation','laundry_service','cleaning_service','payment_invoice','refund','fulfilment','account_access','general'];
-    if(!allowed.includes(category))throw new HttpError(400,'Unsupported support category.');
+    // Complaints, rework and account closure have their own endpoints so they are linked and auditable.
+    if(!SUPPORT_CATEGORIES.includes(category))throw new HttpError(400,'Unsupported support category.');
     const ticket=await transaction(async client=>{
       let bookingId=body.booking_id||null,orderId=body.service_order_id||null,invoiceId=body.invoice_id||null;
       if(bookingId){const own=await client.query(`SELECT id FROM public.bookings WHERE id=$1 AND customer_id=$2`,[bookingId,actor.customer_id]);if(!own.rowCount)throw new HttpError(404,'Related booking not found.');}
@@ -737,11 +1159,7 @@ async function routes(req, res, url, path, method, body, actor) {
       await client.query(`INSERT INTO public.support_messages(ticket_id,customer_id,author_type,author_user_id,body) VALUES($1,$2,'customer',$3,$4)`,[t.rows[0].id,actor.customer_id,actor.id,message]);
       await client.query(`INSERT INTO public.support_ticket_events(ticket_id,customer_id,from_status,to_status,actor_type,actor_user_id,reason) VALUES($1,$2,NULL,'open','customer',$3,'Customer created support request')`,[t.rows[0].id,actor.customer_id,actor.id]);
       await audit(client,actor,'support.ticket.created','support_ticket',t.rows[0].id,null,t.rows[0]);
-      // Staff directory lookup is not visible to the customer context; run it as a trusted server step.
-      const supportStaff=await asSystem(systemClient=>systemClient.query(`SELECT DISTINCT sp.id FROM public.staff_profiles sp JOIN public.staff_user_roles ur ON ur.staff_id=sp.id JOIN public.staff_role_permissions rp ON rp.role_id=ur.role_id JOIN public.staff_permissions p ON p.code=rp.permission_code LEFT JOIN public.bookings linked_booking ON linked_booking.id=$1 WHERE p.code='customer.support' AND sp.status='active' AND (ur.branch_id IS NULL OR linked_booking.branch_id IS NULL OR ur.branch_id=linked_booking.branch_id)`,[bookingId]));
-      // Staff-addressed notifications cannot be written from the customer context (RLS p_customer_enqueue);
-      // the fan-out is a trusted server step, run in system context and scoped to the ticket just created.
-      await asSystem(async systemClient=>{for(const staff of supportStaff.rows)await enqueueNotification(systemClient,{staffId:staff.id,template:'support_ticket_created',eventType:'support.ticket.created',eventId:t.rows[0].id,payload:{ticket_number:number,subject},key:`support:${t.rows[0].id}:created:${staff.id}`});});
+      await notifySupportStaff(bookingId,t.rows[0].id,number,subject);
       return t.rows[0];
     });
     return json(res,201,{ticket});
@@ -749,13 +1167,23 @@ async function routes(req, res, url, path, method, body, actor) {
   const customerSupportTicket=routeMatch(path,/^\/api\/customer\/support\/([0-9a-f-]+)(?:\/(messages))?$/i);
   if(method==='GET'&&customerSupportTicket){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const t=await db.query(`SELECT id,ticket_number,category,subject,status,priority,booking_id,service_order_id,invoice_id,created_at,updated_at FROM public.support_tickets WHERE id=$1 AND customer_id=$2`,[customerSupportTicket[1],actor.customer_id]);
+    const t=await db.query(`SELECT t.id,t.ticket_number,t.category,t.subject,t.status,t.booking_id,t.service_order_id,t.invoice_id,t.request_type,t.requested_resolution,t.complaint_id,t.created_at,t.updated_at,
+      b.booking_number,i.invoice_number FROM public.support_tickets t LEFT JOIN public.bookings b ON b.id=t.booking_id AND b.customer_id=t.customer_id
+      LEFT JOIN public.invoices i ON i.id=t.invoice_id AND i.customer_id=t.customer_id WHERE t.id=$1 AND t.customer_id=$2`,[customerSupportTicket[1],actor.customer_id]);
     if(!t.rowCount)throw new HttpError(404,'Support request not found.');
+    let complaint=null;
+    if(t.rows[0].complaint_id){
+      const c=await db.query(`SELECT c.id,c.request_kind,c.category,c.status,c.requested_resolution,CASE WHEN c.status IN ('resolved','rejected') THEN c.resolution ELSE '' END AS resolution,c.resolved_at,
+          (SELECT r.status FROM public.rework_tasks r WHERE r.complaint_id=c.id ORDER BY r.created_at DESC LIMIT 1) AS rework_status,
+          COALESCE((SELECT json_agg(json_build_object('from_status',e.from_status,'to_status',e.to_status,'note',e.customer_note,'created_at',e.created_at) ORDER BY e.created_at) FROM public.complaint_events e WHERE e.complaint_id=c.id),'[]'::json) AS history
+        FROM public.complaints c WHERE c.id=$1 AND c.customer_id=$2`,[t.rows[0].complaint_id,actor.customer_id]);
+      complaint=c.rows[0]||null;
+    }
     const [messages,events]=await Promise.all([
       db.query(`SELECT id,author_type,body,created_at FROM public.support_messages WHERE ticket_id=$1 AND is_internal=false ORDER BY created_at`,[customerSupportTicket[1]]),
       db.query(`SELECT from_status,to_status,actor_type,created_at FROM public.support_ticket_events WHERE ticket_id=$1 ORDER BY created_at`,[customerSupportTicket[1]])
     ]);
-    return json(res,200,{ticket:t.rows[0],messages:messages.rows,events:events.rows});
+    return json(res,200,{ticket:t.rows[0],messages:messages.rows,events:events.rows,complaint});
   }
   if(method==='POST'&&customerSupportTicket&&customerSupportTicket[2]==='messages'){
     requireActor(actor);if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
@@ -850,7 +1278,7 @@ async function routes(req, res, url, path, method, body, actor) {
       const addressId=body.address_id||null;
       let zoneId=null;
       if(addressId){
-        const owned=await client.query(`SELECT id,zone_id FROM public.customer_addresses WHERE id=$1 AND customer_id=$2`,[addressId,actor.customer_id]);
+        const owned=await client.query(`SELECT id,zone_id FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 AND archived_at IS NULL`,[addressId,actor.customer_id]);
         if(!owned.rowCount) throw new HttpError(404,'Address not found.');
         zoneId=owned.rows[0].zone_id;
       }
@@ -960,13 +1388,25 @@ async function routes(req, res, url, path, method, body, actor) {
   if (method === 'GET' && path === '/api/customer/bookings') {
     requireActor(actor);
     if (actor.account_type === 'customer') {
-      const r = await db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,b.created_at,
-        s.name AS service_name,s.service_family,br.name AS branch_name,a.label AS address_label,o.order_number,o.status AS order_status
-        FROM public.bookings b JOIN public.services s ON s.id=b.service_id LEFT JOIN public.branches br ON br.id=b.branch_id
+      // Phase 6: canonical status filter (or the groups active/completed/cancelled) and pagination.
+      const groups={all:CANONICAL_BOOKING_STATUSES,active:ACTIVE_BOOKING_STATUSES,completed:['fulfilled','closed'],cancelled:['cancelled','declined','no_show']};
+      const filter=url.searchParams.get('status')||'all';
+      const statuses=groups[filter]||(CANONICAL_BOOKING_STATUSES.includes(filter)?[filter]:null);
+      if(!statuses)throw new HttpError(400,'Unsupported booking status filter.');
+      const pageSize=Math.min(Math.max(Number.parseInt(url.searchParams.get('page_size')||'50',10)||50,1),100);
+      const page=Math.max(Number.parseInt(url.searchParams.get('page')||'1',10)||1,1);
+      const [r,counts] = await Promise.all([db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,b.created_at,
+        s.name AS service_name,s.service_family,cat.name AS service_category,br.name AS branch_name,a.label AS address_label,o.order_number,o.status AS order_status,o.approved_total,
+        q.status AS quote_status
+        FROM public.bookings b JOIN public.services s ON s.id=b.service_id LEFT JOIN public.service_categories cat ON cat.id=s.category_id LEFT JOIN public.branches br ON br.id=b.branch_id
         LEFT JOIN public.customer_addresses a ON a.id=b.address_id AND a.customer_id=b.customer_id
         LEFT JOIN public.service_orders o ON o.booking_id=b.id AND o.customer_id=b.customer_id
-        WHERE b.customer_id=$1 ORDER BY b.created_at DESC LIMIT 100`,[actor.customer_id]);
-      return json(res,200,{bookings:r.rows});
+        LEFT JOIN public.quotes q ON q.id=b.quote_id AND q.customer_id=b.customer_id
+        WHERE b.customer_id=$1 AND b.status=ANY($2::text[]) ORDER BY b.created_at DESC LIMIT $3 OFFSET $4`,[actor.customer_id,statuses,pageSize,(page-1)*pageSize]),
+        db.query(`SELECT status,count(*)::int AS n FROM public.bookings WHERE customer_id=$1 GROUP BY status`,[actor.customer_id])]);
+      const statusCounts=Object.fromEntries(counts.rows.map(x=>[x.status,x.n]));
+      const total=statuses.reduce((n,st)=>n+(statusCounts[st]||0),0);
+      return json(res,200,{bookings:r.rows,total,page,page_size:pageSize,status_counts:statusCounts});
     }
     if(actor.global_permissions.has('booking.read.all')) {
       const r = await db.query(`SELECT b.id,b.booking_number,b.status,b.fulfilment_mode,b.requested_start,b.requested_end,b.currency,b.estimated_total,s.name AS service_name,s.service_family
@@ -1005,14 +1445,25 @@ async function routes(req, res, url, path, method, body, actor) {
   const cancelBooking=routeMatch(path,/^\/api\/customer\/bookings\/([0-9a-f-]+)\/cancel$/i);
   if(method==='POST'&&cancelBooking){
     requireActor(actor); if(actor.account_type!=='customer') throw new HttpError(403,'Customer account required.');
+    const reason=String(body.reason||'Customer cancellation request').slice(0,500);
     const result=await transaction(async client=>{
-      await setActorContext(client,actor,String(body.reason||'Customer cancellation request'));
-      const old=await client.query(`SELECT * FROM public.bookings WHERE id=$1 AND customer_id=$2 FOR UPDATE`,[cancelBooking[1],actor.customer_id]);
-      if(!old.rowCount) throw new HttpError(404,'Booking not found.');
-      if(!['draft','requested','assessment','quote_issued','awaiting_approval','confirmed'].includes(old.rows[0].status)) throw new HttpError(409,'This booking can no longer be cancelled through the customer portal.');
-      const r=await client.query(`UPDATE public.bookings SET status='cancelled',updated_at=now() WHERE id=$1 RETURNING id,booking_number,status`,[old.rows[0].id]);
-      await audit(client,actor,'booking.cancelled','booking',old.rows[0].id,old.rows[0],r.rows[0],String(body.reason||'Customer cancellation request').slice(0,500));
-      await enqueueNotification(client,{customerId:actor.customer_id,template:'booking_cancelled',eventType:'booking.cancelled',eventId:old.rows[0].id,payload:{booking_id:old.rows[0].id,booking_number:old.rows[0].booking_number},key:`booking:${old.rows[0].id}:cancelled`});
+      await setActorContext(client,actor,reason);
+      const state=await customerBookingState(client,cancelBooking[1],actor.customer_id,true);
+      const old=state.booking;
+      if(!state.capabilities.cancel.allowed)throw new HttpError(409,state.capabilities.cancel.reason||'This booking can no longer be cancelled through the customer portal.',state.capabilities.cancel.route==='support'?'cancellation_requires_support':'cancellation_not_allowed');
+      const r=await client.query(`UPDATE public.bookings SET status='cancelled',updated_at=now() WHERE id=$1 RETURNING id,booking_number,status`,[old.id]);
+      if(state.order){
+        // The service order is still 'accepted' (no work scheduled, no payment, nothing in transit), so it
+        // is closed with the booking. Customers cannot write service orders; this is a server-decided step.
+        await asSystem(async c=>{
+          await c.query(`SELECT set_config('mgt.actor_id',$1,true),set_config('mgt.change_reason',$2,true)`,[actor.customer_id,reason]);
+          await c.query(`UPDATE public.service_orders SET status='cancelled',updated_at=now() WHERE id=$1 AND customer_id=$2 AND status='accepted'`,[state.order.id,actor.customer_id]);
+          await c.query(`UPDATE public.fulfilment_legs SET status='cancelled',updated_at=now() WHERE service_order_id=$1 AND status IN ('requested','scheduled','assigned','rescheduled','failed')`,[state.order.id]);
+          await c.query(`INSERT INTO public.service_order_events(service_order_id,from_status,to_status,actor_type,actor_reference,reason,event_data) VALUES($1,'accepted','cancelled','customer',$2,$3,'{}'::jsonb)`,[state.order.id,actor.id,'Customer cancelled the booking before work was scheduled']);
+        });
+      }
+      await audit(client,actor,'booking.cancelled','booking',old.id,old,r.rows[0],reason);
+      await enqueueNotification(client,{customerId:actor.customer_id,template:'booking_cancelled',eventType:'booking.cancelled',eventId:old.id,payload:{booking_id:old.id,booking_number:old.booking_number},key:`booking:${old.id}:cancelled`});
       return r.rows[0];
     });
     return json(res,200,{booking:result});
@@ -1035,7 +1486,7 @@ async function routes(req, res, url, path, method, body, actor) {
       let addressId = body.address_id || null;
       let addressZoneId = null;
       if (addressId) {
-        const owned = await client.query(`SELECT id,zone_id FROM public.customer_addresses WHERE id=$1 AND customer_id=$2`,[addressId,actor.customer_id]);
+        const owned = await client.query(`SELECT id,zone_id FROM public.customer_addresses WHERE id=$1 AND customer_id=$2 AND archived_at IS NULL`,[addressId,actor.customer_id]);
         if (!owned.rowCount) throw new HttpError(404,'Address not found.');
         addressZoneId = owned.rows[0].zone_id;
       }
@@ -1655,7 +2106,8 @@ async function routes(req, res, url, path, method, body, actor) {
   if(method==='GET'&&path==='/api/customer/notifications'){
     requireActor(actor); if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
     const [r,unread]=await Promise.all([
-      db.query(`SELECT id,template_code,payload,status,created_at,sent_at,read_at FROM public.notifications WHERE customer_id=$1 AND channel='in_app' ORDER BY created_at DESC LIMIT 100`,[actor.customer_id]),
+      db.query(`SELECT id,template_code,payload,status,created_at,sent_at,read_at FROM public.notifications WHERE customer_id=$1 AND channel='in_app' AND ($2::boolean IS NOT TRUE OR read_at IS NULL) ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
+        [actor.customer_id,url.searchParams.get('unread')==='true',Math.min(Math.max(Number.parseInt(url.searchParams.get('page_size')||'50',10)||50,1),100),(Math.max(Number.parseInt(url.searchParams.get('page')||'1',10)||1,1)-1)*Math.min(Math.max(Number.parseInt(url.searchParams.get('page_size')||'50',10)||50,1),100)]),
       db.query(`SELECT count(*)::int AS count FROM public.notifications WHERE customer_id=$1 AND channel='in_app' AND read_at IS NULL`,[actor.customer_id])
     ]);
     return json(res,200,{notifications:r.rows.map(n=>({...n,payload:customerNotificationPayload(n.payload)})),unread_count:unread.rows[0].count});
@@ -1674,11 +2126,14 @@ async function routes(req, res, url, path, method, body, actor) {
   }
   if(method==='GET'&&path==='/api/customer/invoices'){
     requireActor(actor); if(actor.account_type!=='customer')throw new HttpError(403,'Customer account required.');
-    const r=await db.query(`SELECT i.id,i.invoice_number,i.service_order_id,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,o.order_number,b.booking_number,
+    // Phase 6: draft invoices are not shown; void/refunded invoices carry no outstanding balance; overdue is decided here.
+    const r=await db.query(`SELECT x.*,(x.outstanding_balance>0 AND x.due_at IS NOT NULL AND x.due_at<now()) AS overdue FROM (
+      SELECT i.id,i.invoice_number,i.service_order_id,i.currency,i.subtotal,i.fees,i.tax,i.total,i.status,i.issued_at,i.due_at,o.order_number,b.id AS booking_id,b.booking_number,s.name AS service_name,
       COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0)::numeric(14,2) AS amount_paid,
-      GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0)::numeric(14,2) AS outstanding_balance
+      CASE WHEN i.status IN ('void','refunded') THEN 0 ELSE GREATEST(i.total-COALESCE((SELECT sum(p.amount) FROM public.payments p WHERE p.invoice_id=i.id AND p.status='succeeded'),0),0) END::numeric(14,2) AS outstanding_balance
       FROM public.invoices i JOIN public.service_orders o ON o.id=i.service_order_id AND o.customer_id=i.customer_id JOIN public.bookings b ON b.id=o.booking_id AND b.customer_id=i.customer_id
-      WHERE i.customer_id=$1 ORDER BY i.issued_at DESC LIMIT 100`,[actor.customer_id]);
+      JOIN public.services s ON s.id=b.service_id
+      WHERE i.customer_id=$1 AND i.status<>'draft') x ORDER BY x.issued_at DESC LIMIT 100`,[actor.customer_id]);
     return json(res,200,{invoices:r.rows});
   }
   if(method==='POST'&&path==='/api/admin/notifications/dispatch'){
@@ -2035,7 +2490,8 @@ async function routes(req, res, url, path, method, body, actor) {
         if(occurrenceTransition)await client.query(`UPDATE public.cleaning_occurrences SET status=$1 WHERE cleaning_job_id=$2 AND status=ANY($3::text[])`,[occurrenceTransition.to,old.id,occurrenceTransition.from]);
       }
       await audit(client,actor,`${family}.status_changed`,`${family}_job`,id,old,nextQ.rows[0],String(body.reason||'').slice(0,500));
-      const customerVisible=family==='laundry'?['ready','released'].includes(status):['completed'].includes(status);
+      // Phase 6: customer-facing milestones (approval needed, processing started, ready, handed over / team assigned, started, done).
+      const customerVisible=family==='laundry'?['awaiting_approval','washing','ready','released'].includes(status):['assigned','in_progress','completed'].includes(status);
       if(customerVisible) await enqueueNotification(client,{customerId:old.customer_id,template:`${family}_${status}`,eventType:`${family}.status_changed`,eventId:id,payload:{booking_id:old.booking_id,booking_number:old.booking_number,order_number:old.order_number,status},key:`${family}:${id}:status:${status}`});
       return nextQ.rows[0];
     });
