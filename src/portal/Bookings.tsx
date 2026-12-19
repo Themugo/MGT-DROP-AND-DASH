@@ -34,7 +34,7 @@ function BookingList({ initialStatus, onRequestService }: SectionProps & { initi
     </div>
     {list.loading && !list.data ? <Loading label="Loading bookings…" /> : list.error ? <ErrorBox message={list.error} onRetry={list.reload} />
       : !list.data?.bookings.length ? <Empty title={status === 'all' ? 'No bookings yet' : 'No bookings match this filter'} action={status === 'all' ? <button type="button" className="mgt-btn mgt-btn-primary" onClick={onRequestService}>Book your first service</button> : undefined}>
-        {status === 'all' ? 'When you book a laundry or cleaning service it will appear here.' : 'Try another status.'}</Empty>
+        {status === 'all' ? "You haven't made a booking yet. Explore our services and schedule your first service." : 'Try another status.'}</Empty>
       : <>
         <div className="cp-table-wrap"><table className="cp-table">
           <caption className="cp-sr">Your bookings</caption>

@@ -29,7 +29,7 @@ function SupportHome() {
     </div>
     <div role="tabpanel" id="cp-sup-panel" aria-labelledby={`cp-sup-${tab}`}>
       {tab === 'requests' && (tickets.loading && !tickets.data ? <Loading /> : tickets.error ? <ErrorBox message={tickets.error} onRetry={tickets.reload} />
-        : !tickets.data?.tickets.length ? <Empty title="No support requests">If something is not right, or you have a question, we are here to help.</Empty>
+        : !tickets.data?.tickets.length ? <Empty title="No support requests" action={<a className="mgt-btn mgt-btn-primary" href="#/support/new">New support request</a>}>You don't have any support requests yet.</Empty>
         : <ul className="cp-list">{tickets.data.tickets.map(t => <li key={t.id}>
           <div className="cp-list-main"><b>{t.subject}</b><small>{t.ticket_number} · {categoryLabel(t.category)}{t.booking_number ? ` · ${t.booking_number}` : ''} · updated {dateTime(t.updated_at)}</small>
             {t.last_author === 'staff' && !['resolved', 'closed'].includes(t.status) && <small className="cp-highlight">MGT has replied</small>}</div>

@@ -43,7 +43,7 @@ function FinanceOverview() {
             <td data-label="Total">{money(i.currency, i.total)}</td><td data-label="Balance"><b>{money(i.currency, i.outstanding_balance)}</b></td>
             <td data-label="Status"><StatusBadge status={i.status} /></td>
             <td className="cp-cell-actions"><a className="mgt-btn mgt-btn-outline cp-btn-sm" href={`#/payments/invoice.${i.id}`}>View<span className="cp-sr"> {i.invoice_number}</span></a></td></tr>)}</tbody></table></div>)}
-      {tab === 'payments' && (pay.loading && !pay.data ? <Loading /> : pay.error ? <ErrorBox message={pay.error} onRetry={pay.reload} /> : !pay.data?.payments.length ? <Empty title="No payments yet">Payments you make towards invoices appear here.</Empty>
+      {tab === 'payments' && (pay.loading && !pay.data ? <Loading /> : pay.error ? <ErrorBox message={pay.error} onRetry={pay.reload} /> : !pay.data?.payments.length ? <Empty title="No payments yet">Your payment history will appear here once you have a recorded transaction.</Empty>
         : <ul className="cp-list">{pay.data.payments.map(p => <li key={p.id}><div className="cp-list-main"><b>{money(p.currency, p.amount)}</b><small>{providerLabel(p.provider)} · {p.invoice_number || p.order_number} · {dateTime(p.received_at || p.created_at)}</small></div>
           <StatusBadge status={p.status} /><a className="cp-link" href={`#/payments/payment.${p.id}`}>Details</a></li>)}</ul>)}
       {tab === 'refunds' && (pay.loading && !pay.data ? <Loading /> : !pay.data?.refunds.length ? <Empty title="No refunds">Refunds approved by our finance team appear here.</Empty>

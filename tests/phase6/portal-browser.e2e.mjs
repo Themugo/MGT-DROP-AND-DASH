@@ -158,6 +158,9 @@ await check('Customer signs in and lands on the portal overview with real figure
   const stat = async label => (await main(page).locator('.cp-stat', { hasText: label }).locator('b').innerText()).trim();
   expect(await stat('Active bookings') === '4', `active ${await stat('Active bookings')}`);
   expect(await stat('Services in progress') === '2', `in progress ${await stat('Services in progress')}`);
+  const quick = await page.getByRole('navigation', { name: 'Quick actions' }).innerText();
+  for (const q of ['Book a Service', 'Track a Booking', 'View Payments', 'Request Support']) expect(quick.includes(q), `quick action ${q}`);
+  expect(/business account/i.test(await main(page).innerText()), 'account type');
   await shot(page, 'desktop-1440-overview', true);
   return 'quote callout, KES 600.00 outstanding (admin price 150/kg x 4 kg), 4 active, 2 in progress';
 });
@@ -358,7 +361,7 @@ await check('Below 1024px the sidebar becomes a drawer: opens, traps Escape, nav
     expect(await btn.evaluate(el => el === document.activeElement), 'focus not returned');
     await btn.click(); await drawer.getByRole('link', { name: /Invoices & Payments/ }).click();
     await p.waitForURL(/#\/payments/); await drawer.waitFor({ state: 'hidden' });
-    expect((await p.locator('.cp-mobilebar b').innerText()) === 'Invoices & Payments', 'title');
+    await p.locator('.cp-mobilebar b', { hasText: 'Invoices & Payments' }).waitFor({ timeout: 5000 });
     const tap = await p.locator('.cp-menu-btn').boundingBox(); expect(tap.height >= 44, `tap ${tap.height}`);
     await p.context().close();
   }

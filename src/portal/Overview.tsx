@@ -13,10 +13,15 @@ export function OverviewSection({ go, onRequestService, onRequestQuote }: Props)
   const { overview: o, customer, upcoming } = ov.data;
   const balance = o.outstanding_balances.length ? o.outstanding_balances.map(b => money(b.currency, b.amount)).join(' · ') : 'Nothing due';
   return <div className="cp-section">
-    <PageHead kicker={customer.business_name || 'Your account'} title={customer.preferred_name ? `Welcome back, ${customer.preferred_name}` : 'Welcome back'}
-      intro="Your bookings, quotations, invoices and support requests, kept up to date by MGT."
-      actions={<><button type="button" className="mgt-btn mgt-btn-primary" onClick={onRequestService}>Book a service</button>
-        <button type="button" className="mgt-btn mgt-btn-outline" onClick={onRequestQuote}>Request a quotation</button></>} />
+    <PageHead kicker={customer.customer_type === 'business' ? `Business account${customer.business_name ? ` · ${customer.business_name}` : ''}` : 'Personal account'} title={customer.preferred_name ? `Welcome back, ${customer.preferred_name}` : 'Welcome back'}
+      intro="Your bookings, quotations, invoices and support requests, kept up to date by MGT." />
+    <nav className="cp-quick" aria-label="Quick actions">
+      <button type="button" className="mgt-btn mgt-btn-primary" onClick={onRequestService}>Book a Service</button>
+      <a className="mgt-btn mgt-btn-outline" href="#/tracking">Track a Booking</a>
+      <a className="mgt-btn mgt-btn-outline" href="#/payments">View Payments</a>
+      <a className="mgt-btn mgt-btn-outline" href="#/support/new">Request Support</a>
+      <button type="button" className="mgt-btn mgt-btn-ghost" onClick={onRequestQuote}>Request a quotation</button>
+    </nav>
 
     {(o.quotes_awaiting_decision > 0 || o.outstanding_invoices > 0) && <div className="cp-callouts">
       {o.quotes_awaiting_decision > 0 && <button type="button" className="cp-callout" onClick={() => go('quotes')}>
