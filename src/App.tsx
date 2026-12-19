@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import CustomerPortal from './CustomerPortal';
 import CustomerSupportInbox from './CustomerSupportInbox';
+import StaffComplaintsPanel from './StaffComplaintsPanel';
 import AdminOperationsPortal from './AdminOperationsPortal';
 import ServicePublicContentEditor from './ServicePublicContentEditor';
 import { apiRequest, SESSION_EXPIRED_EVENT, SESSION_EXPIRED_MESSAGE } from './lib/http';
@@ -454,7 +455,7 @@ export default function App() {
           <div className="mgt-price-books">{priceBooks.map(book=><div className="mgt-branch-row" key={book.id}><div><b>{book.name}</b><small>{book.code} · {book.currency} · {fmt(book.customer_segment)}</small></div><span className={`mgt-status ${statusClass(book.status)}`}>{fmt(book.status)}</span>{book.status==='draft'&&<button className="mgt-button subtle" disabled={busy||!priceRules.some(r=>r.price_book_id===book.id)} onClick={()=>activatePriceBook(book)}>Activate price book</button>}</div>)}</div>
           <div className="mgt-price-rule-list">{priceRules.map(rule=><div key={rule.id}><b>{rule.service_name}</b><span>{fmt(rule.pricing_basis)} · {rule.unit_label} · {rule.unit_rate===null?'Quote required':`KES ${rule.unit_rate}`}</span><small>{rule.book_code} · {fmt(rule.book_status)}</small></div>)}</div>
         </section>
-        {user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))&&<CustomerSupportInbox/>}
+        {user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))&&<><CustomerSupportInbox/><StaffComplaintsPanel/></>}
       </div>}
 
       {page==='branches'&&user?.account_type==='staff'&&user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))&&<div className="mgt-stack">
@@ -470,7 +471,7 @@ export default function App() {
 
       {page==='operations'&&user?.account_type==='staff'&&<div className="mgt-stack">
         <AdminOperationsPortal user={user} />
-        {user.roles?.some(r=>['CUSTOMER_SUPPORT','SUPER_ADMIN','BUSINESS_ADMIN','OPERATIONS_MANAGER','BRANCH_MANAGER'].includes(r))&&<CustomerSupportInbox/>}
+        {user.roles?.some(r=>['CUSTOMER_SUPPORT','SUPER_ADMIN','BUSINESS_ADMIN','OPERATIONS_MANAGER','BRANCH_MANAGER'].includes(r))&&<><CustomerSupportInbox/><StaffComplaintsPanel/></>}
       </div>}
     </main>
     {page === 'public' ? <SiteFooter services={publicServices} zones={publicZones} /> : <footer className="mgt-footer"><span>© {new Date().getFullYear()} MGT Drop & Dash Laundry</span><span>Independent MGT infrastructure · KES · Africa/Nairobi</span></footer>}

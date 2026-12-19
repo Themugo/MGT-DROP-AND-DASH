@@ -139,7 +139,7 @@ async function signIn(page, email = fx.email, password = PASSWORD) {
   await page.goto(`${WEB}/sign-in`, { waitUntil: 'networkidle' });
   await page.getByLabel('Email').fill(email); await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.waitForURL('**/account**'); await page.locator('.cp-shell').waitFor();
+  await page.waitForURL('**/account**'); if (!email.startsWith('care.')) await page.locator('.cp-shell').waitFor();
 }
 async function open(page, hash) {
   const target = `${WEB}/account#/${hash}`;
@@ -296,6 +296,25 @@ await check('Complaint form creates a linked complaint and opens its conversatio
   expect(n === 1, `complaints ${n}`);
   await shot(page, 'desktop-1440-complaint');
   return 'complaint + ticket linked';
+});
+await check('Support staff review the complaint in the staff workspace; the customer sees the outcome', async () => {
+  const p = await newPage(1366);
+  await signIn(p, `care.${RUN.toLowerCase()}@security-test.invalid`, PASSWORD).catch(() => undefined);
+  const panel = p.locator('section', { has: p.getByRole('heading', { name: 'Complaints and rework requests' }) });
+  await panel.waitFor({ timeout: 15000 });
+  await panel.locator('tr', { hasText: fx.b1.booking_number }).getByRole('button', { name: 'Review' }).click();
+  await panel.getByLabel('New status').selectOption('resolved');
+  await panel.getByRole('button', { name: 'Save decision' }).click();
+  await panel.getByRole('alert').waitFor();
+  await panel.getByLabel(/Message to the customer/).fill('We will repair the collar at no cost.');
+  await panel.getByRole('button', { name: 'Save decision' }).click();
+  await panel.getByText('Complaint updated and the customer notified.').waitFor();
+  await shot(p, 'staff-1366-complaints');
+  await p.context().close();
+  const t = (await admin.query(`SELECT t.id FROM public.support_tickets t JOIN public.complaints c ON c.id=t.complaint_id WHERE c.booking_id=$1`, [fx.b1.id])).rows[0].id;
+  await open(page, `support/${t}`);
+  await main(page).getByText('We will repair the collar at no cost.').first().waitFor();
+  return 'note required, then resolved and shown to the customer';
 });
 await check('Notifications: unread badge, open related record, mark all read', async () => {
   await open(page, 'notifications');
