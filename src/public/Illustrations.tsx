@@ -6,6 +6,8 @@
 // An administrator can replace any service image with approved photography through the service's
 // public content (image_url), which ServiceImage prefers when present.
 import type { ReactNode } from 'react';
+import type { PublicService } from './catalogue';
+import { servicePhoto } from '../images';
 
 const C = { navy: '#0d2b45', navy2: '#16405f', teal: '#12a5a0', tealDark: '#0b7f7b', mint: '#bfe9e6', soft: '#e6f6f5', white: '#ffffff', line: '#d6e4ea', sun: '#f3c969', grey: '#eef3f6' };
 
@@ -124,8 +126,9 @@ export type SceneName = keyof typeof scenes;
 export function Scene({ name }: { name: SceneName }) { return scenes[name](); }
 
 /** Service image: administrator-approved image_url when configured, otherwise a matching illustration. */
-export function ServiceImage({ service }: { service: { code: string; name: string; service_family: string; content?: { image_url?: string; image_alt?: string } } }) {
-  if (service.content?.image_url) return <img src={service.content.image_url} alt={service.content.image_alt || service.name} loading="lazy" decoding="async" width={480} height={360} />;
+export function ServiceImage({ service }: { service: PublicService }) {
+  const image = service.content?.image_url || servicePhoto(service);
+  if (image) return <img src={image} alt={service.content?.image_alt || service.name} loading="lazy" decoding="async" width={480} height={360} />;
   const scene = BY_CODE[service.code] || (service.service_family === 'laundry' ? 'laundry' : 'cleaning');
   return scenes[scene]();
 }

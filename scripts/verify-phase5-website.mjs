@@ -8,15 +8,16 @@ const checks = [];
 const check = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
 const files = readdirSync(resolve(root, 'src/public')).filter(f => /\.tsx?$/.test(f));
 const site = files.map(f => read(`src/public/${f}`)).join('\n');
-const app = read('src/App.tsx'), home = read('src/public/HomePage.tsx'), chrome = read('src/public/SiteChrome.tsx');
+const app = read('src/App.tsx'), home = read('src/public/HomePage.tsx'), chrome = read('src/public/SiteChrome.tsx'), images = read('src/images.ts');
 const api = read('server/index.mjs'), mig = read('database/migrations/0008_public_website_content.sql');
 const front = app + site;
 // Illustrations.tsx maps service codes to decorative artwork only; it is not a catalogue.
 const frontNoArt = app + files.filter(f => f !== 'Illustrations.tsx').map(f => read(`src/public/${f}`)).join('\n');
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-check('Hero headline and supporting line use the approved copy', ['Drop it off. We do the rest.', 'Professional care for every garment.', 'Laundry care, delivered to your door.'].every(t => home.includes(t)));
-check('Compact homepage has hero, services, flow and booking actions', ['Book a Service', 'Explore Services', 'mgt-tiles', 'mgt-flow', 'Book Now', 'Make an Enquiry'].every(t => home.includes(t) || chrome.includes(t)));
+check('Hero uses the refreshed MGT headline and action-led supporting copy', ['Laundry Made Easy.', 'Drop. Clean. Get It Back.', 'Pickup That Fits Your Day.', 'Clean Spaces. Better Workdays.'].every(t => home.includes(t)));
+check('Compact homepage has hero, service catalogue, highlights, process and booking actions', ['Book a Service', 'Explore Services', 'mgt-home-highlights', 'mgt-home-service-grid', 'mgt-home-process', 'Make an Enquiry', 'ServiceCard'].every(t => home.includes(t))); 
+check('Local service photography includes laundry, cleaning and Kenyan boda delivery assets', ['service-folded-towels.webp','service-ironing.webp','service-dry-cleaning.webp','service-residential-cleaning.webp','service-office-cleaning.webp','service-boda-delivery.webp'].every(name => existsSync(resolve(root, 'public/images', name))) && /service-boda-delivery/.test(images) && /service-office-cleaning/.test(images));
 check('Navigation has Home, Laundry, Cleaning, Commercial, How It Works, Contact and Book a Service', ['>Home<', 'label="Laundry"', 'label="Cleaning"', '>Commercial<', '>How It Works<', '>Contact<', 'Book a Service'].every(t => chrome.includes(t)));
 check('Dropdowns and drawer expose aria-expanded and close on Escape', (chrome.match(/aria-expanded/g) || []).length >= 2 && (chrome.match(/'Escape'/g) || []).length >= 2);
 check('No hardcoded catalogue: services come from /api/public/services', /\/api\/public\/services/.test(app) && !/'(LND|CLN)-[A-Z]{2}'/.test(frontNoArt));

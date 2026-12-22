@@ -4,6 +4,7 @@ import { HeroSlider } from './HeroSlider';
 import type { Slide } from './HeroSlider';
 import { Icon } from './Illustrations';
 import { Link } from './SiteChrome';
+import { ServiceCard } from './ServiceCard';
 
 const available = (services: PublicService[], mode: 'collection_delivery') => services.some(s => s.available_modes.includes(mode));
 
@@ -17,43 +18,57 @@ export function EmptyCatalogue({ compact = false }: { compact?: boolean }) {
 
 const BOOK: [string, string] = ['Book a Service', '/book'];
 const heroSlides = (collection: boolean): Slide[] => [
-  { ...homeImages.handover, title: 'Drop it off. We do the rest.', text: 'Professional laundry and cleaning for homes and businesses.', primary: BOOK, secondary: ['Explore Services', '/services'] },
-  { ...homeImages.washing, title: 'Professional care for every garment.', text: 'Careful handling from intake through to quality check.', primary: ['Make an Enquiry', '/contact'], secondary: ['How It Works', '/how-it-works'] },
-  { ...homeImages.bedding, title: collection ? 'Laundry care, delivered to your door.' : 'Linen care for homes and businesses.',
-    text: collection ? 'Scheduled collection and delivery in covered areas.' : 'Bedding, towels and workplace linen, handled with care.', primary: BOOK, secondary: ['Commercial Services', '/commercial'] },
+  { ...homeImages.handover, title: 'Laundry Made Easy.', text: 'Drop. Clean. Get It Back. Fresh laundry and careful garment care, without the extra running around.', primary: BOOK, secondary: ['Explore Services', '/services'] },
+  { ...homeImages.washing, title: 'Care for Every Load.', text: 'Everyday washing, ironing and garment care, handled through a clear, convenient service journey.', primary: BOOK, secondary: ['Laundry Services', '/laundry'] },
+  { ...homeImages.boda, title: 'Pickup That Fits Your Day.', text: collection ? 'Choose collection and delivery where your address is covered.' : 'Check available service options for your area before booking.', primary: BOOK, secondary: ['How It Works', '/how-it-works'] },
+  { ...homeImages.office, title: 'Clean Spaces. Better Workdays.', text: 'Explore residential, office and commercial cleaning services from one place.', primary: ['Explore Cleaning', '/cleaning'], secondary: ['Commercial Services', '/commercial'] },
 ];
 
-const tiles = [
-  { icon: Icon.sparkle, title: 'Wash & Fold', to: '/laundry' },
-  { icon: Icon.care, title: 'Wash, Dry & Iron', to: '/laundry' },
-  { icon: Icon.shield, title: 'Dry Cleaning', to: '/laundry' },
-  { icon: Icon.truck, title: 'Pickup & Delivery', to: '/how-it-works' },
-  { icon: Icon.homeBuilding, title: 'Residential Cleaning', to: '/residential' },
-  { icon: Icon.list, title: 'Commercial Cleaning', to: '/commercial' },
+const highlights = [
+  { icon: Icon.sparkle, title: 'Laundry & garment care', text: 'Everyday laundry, ironing and specialist care.' },
+  { icon: Icon.truck, title: 'Collection & delivery', text: 'Pickup options are shown when your address is covered.' },
+  { icon: Icon.homeBuilding, title: 'Home & office cleaning', text: 'Cleaning options for households and workplaces.' },
 ];
 
 const steps = [
-  ['Book', 'Choose a service and an open time.'],
-  ['Hand over', 'Collection, drop-off or on-site, where available.'],
-  ['We clean', 'Processed and quality-checked.'],
-  ['Done', 'Follow progress and invoices in your account.'],
+  ['Choose a service', 'Select laundry or cleaning and review the details.'],
+  ['Book or request a quote', 'Choose an available option and send your request.'],
+  ['MGT takes it from here', 'Follow the request and updates in your account.'],
 ];
 
-export function HomePage({ services }: { services: PublicService[]; loaded: boolean }) {
+export function HomePage({ services, loaded }: { services: PublicService[]; loaded: boolean }) {
+  const priority = (name: string) => {
+    const n = name.toLowerCase();
+    if (/wash.*fold|fold.*wash/.test(n)) return 0;
+    if (/wash.*iron|iron.*wash/.test(n)) return 1;
+    if (/dry clean/.test(n)) return 2;
+    if (/residential.*clean|standard.*clean/.test(n)) return 0;
+    if (/office clean/.test(n)) return 1;
+    if (/commercial.*clean|premises.*clean/.test(n)) return 2;
+    return 10;
+  };
+  const featured = [
+    ...services.filter(s => s.service_family === 'laundry').sort((a,b) => priority(a.name)-priority(b.name)).slice(0,3),
+    ...services.filter(s => s.service_family === 'cleaning').sort((a,b) => priority(a.name)-priority(b.name)).slice(0,3),
+  ];
   return <div className="mgt-home1">
     <HeroSlider slides={heroSlides(available(services, 'collection_delivery'))} />
 
-    <section className="mgt-container mgt-tiles" aria-label="Our services">
-      {tiles.map(t => <Link key={t.title} to={t.to} className="mgt-tile"><t.icon /><b>{t.title}</b></Link>)}
+    <section className="mgt-home-highlights mgt-container" aria-label="MGT services at a glance">
+      {highlights.map(({ icon: ItemIcon, title, text }) => <article key={title}><span className="mgt-home-highlight-icon"><ItemIcon /></span><div><b>{title}</b><p>{text}</p></div></article>)}
     </section>
 
-    <section className="mgt-flow" aria-label="How it works">
-      <ol className="mgt-container">{steps.map(([title, text], i) => <li key={title}><i>{i + 1}</i><div><b>{title}</b><span>{text}</span></div></li>)}</ol>
+    <section className="mgt-home-services mgt-container" aria-labelledby="mgt-home-services-title">
+      <header className="mgt-home-section-head"><div><p className="mgt-kicker">What we do</p><h2 id="mgt-home-services-title">Services made simple</h2><p>Choose the service you need, check the details and book online.</p></div><Link to="/services" className="mgt-text-link">View all services <Icon.arrow /></Link></header>
+      {!loaded ? <div className="mgt-skeleton-grid" aria-busy="true"><span /><span /><span /></div>
+        : !featured.length ? <EmptyCatalogue compact />
+          : <div className="mgt-svc-grid mgt-home-service-grid">{featured.map(service => <ServiceCard key={service.id} service={service} compact />)}</div>}
     </section>
 
-    <section className="mgt-cta1" aria-label="Book or enquire">
-      <div className="mgt-container"><h2>Ready to book?</h2>
-        <div className="mgt-hs-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book Now</Link><Link to="/contact" className="mgt-btn mgt-btn-light">Make an Enquiry</Link></div></div>
-    </section>
+    <section className="mgt-home-process" aria-labelledby="mgt-home-process-title"><div className="mgt-container"><header className="mgt-home-section-head"><div><p className="mgt-kicker">Simple process</p><h2 id="mgt-home-process-title">How It Works</h2></div><Link to="/how-it-works" className="mgt-text-link">See the full process <Icon.arrow /></Link></header>
+      <ol>{steps.map(([title, text], i) => <li key={title}><span className="mgt-home-step-no">{i + 1}</span><div><b>{title}</b><p>{text}</p></div>{i < steps.length - 1 && <Icon.arrow />}</li>)}</ol>
+    </div></section>
+
+    <section className="mgt-home-action"><div className="mgt-container"><div><p className="mgt-kicker is-light">Need help choosing?</p><h2>Tell us what you need cleaned.</h2><p>Start a booking or send an enquiry. MGT will guide you to the right next step.</p></div><div className="mgt-hs-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link><Link to="/contact" className="mgt-btn mgt-btn-light">Make an Enquiry</Link></div></div></section>
   </div>;
 }

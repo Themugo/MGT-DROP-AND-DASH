@@ -521,3 +521,179 @@ body.mgt-no-scroll { overflow: hidden; }
 }
 @media (max-width: 480px) { .mgt-tiles { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { .mgt-hs-slide { transition: none; } }
+
+/* ==========================================================================
+   MGT public experience refresh — compact, service-led and operational.
+   Keeps the existing MGT navy / teal identity and all route/booking components.
+   ========================================================================== */
+:root {
+  --mgt-navy: #092b4d;
+  --mgt-navy-2: #12466f;
+  --mgt-navy-3: #062342;
+  --mgt-teal: #18a9d6;
+  --mgt-teal-hover: #078fc0;
+  --mgt-teal-text: #087ba8;
+  --mgt-teal-on-navy: #70d8f2;
+  --mgt-teal-050: #eaf7fc;
+  --mgt-mint: #c9eff7;
+  --mgt-bg: #f3f8fc;
+  --mgt-line: #d9e6ef;
+  --mgt-shadow: 0 2px 8px rgba(9,43,77,.06), 0 12px 30px rgba(9,43,77,.055);
+  --mgt-shadow-lg: 0 18px 44px rgba(9,43,77,.13);
+  --mgt-max: 1320px;
+  --mgt-section: clamp(36px, 5vw, 64px);
+}
+.mgt-shell.is-public { background: #fff; }
+.mgt-site-header { box-shadow: 0 2px 12px rgba(9,43,77,.045); }
+.mgt-site-header-inner { height: 70px; max-width: 1440px; gap: clamp(12px,2vw,28px); }
+.mgt-lockup-mark { background: linear-gradient(145deg,#0b4775,#16a9d5); border-radius: 50% 50% 45% 45%; box-shadow: inset 0 -4px 0 rgba(0,0,0,.08); }
+.mgt-lockup-text b { letter-spacing: .1em; }
+.mgt-lockup-text small { letter-spacing: .13em; }
+.mgt-nav-list { gap: 5px; }
+.mgt-nav-link { padding-inline: clamp(8px,1vw,14px); font-weight: 700; }
+.mgt-nav-link.is-active { color: var(--mgt-teal-text); }
+.mgt-btn { border-radius: 10px; }
+.mgt-btn-primary { background: var(--mgt-teal); color: #fff !important; box-shadow: 0 4px 12px rgba(24,169,214,.18); }
+.mgt-btn-primary:hover:not(:disabled) { background: var(--mgt-teal-hover); }
+.mgt-btn-outline { border-color: #fff; color: #fff !important; }
+.mgt-btn-outline:hover { background: #fff; color: var(--mgt-navy) !important; }
+.mgt-btn-light { color: var(--mgt-navy) !important; }
+.mgt-text-link { color: var(--mgt-teal-text) !important; }
+
+/* Compact photo-led hero, inspired by the supplied reference. */
+.mgt-hs { background: var(--mgt-navy); }
+.mgt-hs-slide { height: clamp(300px, 27vw, 365px); min-height: 300px; }
+.mgt-hs-slide::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(90deg,rgba(5,35,66,.98) 0%,rgba(5,35,66,.91) 37%,rgba(5,35,66,.35) 61%,rgba(5,35,66,0) 100%); }
+.mgt-hs-bg { filter: blur(18px) brightness(.42); }
+.mgt-hs-photo { z-index: 0; right: 0; width: 58%; max-width: none; height: 100%; object-fit: cover; object-position: center; }
+.mgt-hs-copy { z-index: 1; width: 100%; padding: 0 var(--mgt-gutter) 18px; }
+.mgt-shell .mgt-hs-copy :is(h1,h2) { max-width: 18ch; font-size: clamp(2rem,4vw,3.55rem); line-height: 1.04; letter-spacing: -.04em; }
+.mgt-shell .mgt-hs-copy p { max-width: 46ch; font-size: clamp(15px,1.3vw,18px); line-height: 1.5; color: #eaf5ff; }
+.mgt-hs-ctas { gap: 12px; }
+.mgt-hs-controls { bottom: 12px; left: max(var(--mgt-gutter),calc((100% - var(--mgt-max))/2 + var(--mgt-gutter))); }
+.mgt-hs-controls button { width: 34px; min-width: 34px; height: 34px; background: rgba(5,35,66,.68); }
+.mgt-hs-controls .mgt-hs-dot { width: 9px; min-width: 9px; height: 9px; }
+.mgt-hs-controls .mgt-hs-dot[aria-current="true"] { width: 24px; }
+
+/* Homepage action strip, service cards and steps. */
+.mgt-home-highlights { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0; margin-top: 12px; margin-bottom: 30px; background: #eef6fc; border: 1px solid #e3edf6; border-radius: 14px; }
+.mgt-home-highlights article { display: flex; align-items: center; gap: 14px; padding: 17px clamp(14px,2.4vw,30px); }
+.mgt-home-highlights article + article { border-left: 1px solid #cbdce9; }
+.mgt-home-highlight-icon { flex: none; width: 42px; height: 42px; display: grid; place-items: center; color: var(--mgt-teal-text); }
+.mgt-home-highlight-icon svg { width: 31px; height: 31px; }
+.mgt-home-highlights b { display: block; color: var(--mgt-navy); font-size: 15px; }
+.mgt-home-highlights p { margin: 3px 0 0; color: var(--mgt-body); font-size: 13px; line-height: 1.4 !important; }
+.mgt-home-services { padding-top: 6px; padding-bottom: 34px; }
+.mgt-home-section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.mgt-home-section-head .mgt-kicker { margin-bottom: 5px; }
+.mgt-home-section-head h2 { font-size: clamp(25px,2.5vw,34px); }
+.mgt-home-section-head p:not(.mgt-kicker) { margin: 5px 0 0; font-size: 14px; color: var(--mgt-body); }
+.mgt-home-service-grid { grid-template-columns: repeat(6,minmax(0,1fr)); gap: 12px; }
+.mgt-svc-card { border-radius: 13px; box-shadow: 0 2px 10px rgba(9,43,77,.055); }
+.mgt-svc-media { aspect-ratio: 16 / 8.3; background: #edf4f8; }
+.mgt-svc-media img { transition: transform .35s ease; }
+.mgt-svc-card:hover .mgt-svc-media img { transform: scale(1.035); }
+.mgt-svc-card.is-compact .mgt-svc-body { padding: 13px 15px 15px; text-align: center; }
+.mgt-svc-card.is-compact .mgt-svc-body h3 { margin: 0 !important; font-size: 17px; line-height: 1.25; }
+.mgt-svc-card.is-compact .mgt-price-tag { border: 0; padding: 0; margin: 4px 0 0 !important; gap: 2px; }
+.mgt-svc-card.is-compact .mgt-price-tag span { display: none; }
+.mgt-svc-card.is-compact .mgt-price-tag b { color: var(--mgt-teal-text); font-size: 14px; }
+.mgt-svc-card.is-compact .mgt-svc-actions { padding-top: 10px; }
+.mgt-svc-card.is-compact .mgt-svc-actions .mgt-btn { flex: 1 1 100%; min-height: 38px; font-size: 13px; }
+.mgt-home-process { padding: 25px 0 30px; background: #eef6fc; }
+.mgt-home-process .mgt-home-section-head { margin-bottom: 16px; }
+.mgt-home-process ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
+.mgt-home-process li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; background: rgba(255,255,255,.82); border: 1px solid #dceaf4; border-radius: 12px; }
+.mgt-home-step-no { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--mgt-teal); color: #fff; font-weight: 800; }
+.mgt-home-process li b { color: var(--mgt-navy); font-size: 14px; }
+.mgt-home-process li p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.4 !important; }
+.mgt-home-process li > svg { flex: none; width: 18px; color: var(--mgt-teal-text); }
+.mgt-home-action { background: var(--mgt-navy-3); color: #fff; padding: 25px 0; }
+.mgt-home-action > .mgt-container { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.mgt-home-action h2 { color: #fff !important; font-size: clamp(22px,2.4vw,30px); }
+.mgt-home-action p:not(.mgt-kicker) { margin: 5px 0 0; color: #cbd9e6; font-size: 14px; }
+.mgt-home-action .mgt-kicker { margin-bottom: 5px; }
+
+/* Shared inner pages: compact, clear and consistent with the homepage. */
+.mgt-page-hero { padding: clamp(28px,4vw,48px) 0; background: linear-gradient(120deg,#f7fbfe,#edf5fb); }
+.mgt-page-hero-grid { grid-template-columns: minmax(0,1.1fr) minmax(260px,.9fr); }
+.mgt-page-hero .mgt-lead { max-width: 62ch; font-size: 16px; line-height: 1.6; }
+.mgt-page-hero h1 { font-size: clamp(30px,4vw,46px); max-width: 19ch; }
+.mgt-page-hero-art { aspect-ratio: 16 / 9; max-height: 270px; border: 1px solid #dce8f1; box-shadow: 0 10px 24px rgba(9,43,77,.08); }
+.mgt-page-hero-art .mgt-illustration { object-fit: cover; }
+.mgt-catalogue { padding-top: 32px; padding-bottom: 50px; }
+.mgt-svc-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
+.mgt-svc-body { padding: 18px; }
+.mgt-svc-body h3 { font-size: 18px; }
+.mgt-svc-actions .mgt-btn { font-size: 13px; }
+.mgt-svc-hero { padding-top: 18px; background: #f4f9fd; }
+.mgt-detail-hero-grid { gap: 36px; }
+.mgt-detail-media { max-height: 340px; }
+.mgt-detail-price { border-radius: 12px; }
+.mgt-section { padding: clamp(34px,5vw,58px) 0; }
+.mgt-sec-head { margin-bottom: 24px; }
+.mgt-contact-cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.mgt-contact-card { padding: 22px; border-radius: 14px; box-shadow: 0 2px 10px rgba(9,43,77,.045); }
+.mgt-contact-card h2 { font-size: 19px !important; }
+.mgt-process { max-width: 900px; }
+.mgt-process li { padding: 20px 0; }
+.mgt-process h2 { font-size: 21px !important; }
+.mgt-two-col { gap: 24px; }
+.mgt-two-col article { padding: 24px; border: 1px solid var(--mgt-line); border-radius: 14px; background: #fff; }
+.mgt-final-cta { padding: 28px 0; background: #eaf7fc; }
+.mgt-final-cta h2 { font-size: 25px !important; }
+.mgt-final-cta p { font-size: 15px; }
+
+/* Footer: compact, useful links and clear contact path. */
+.mgt-site-footer { padding-top: 34px; }
+.mgt-footer-grid { grid-template-columns: 1.5fr repeat(4,minmax(0,1fr)); gap: 22px; padding-bottom: 25px; }
+.mgt-footer-brand p { margin: 12px 0; font-size: 13px; }
+.mgt-site-footer h2 { font-size: 12px; margin-bottom: 10px; }
+.mgt-site-footer ul { gap: 7px; }
+.mgt-site-footer a { font-size: 13px; }
+.mgt-footer-base { padding: 16px 0 20px; font-size: 12px; }
+
+@media (max-width: 1080px) {
+  .mgt-site-header-inner { height: 68px; }
+  .mgt-site-nav { inset: 68px 0 0; }
+  .mgt-footer-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mgt-footer-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .mgt-hs-slide { height: 340px; min-height: 340px; }
+  .mgt-hs-photo { width: 58%; }
+  .mgt-home-service-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mgt-svc-grid:not(.mgt-home-service-grid) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .mgt-home-highlights { grid-template-columns: 1fr; }
+  .mgt-home-highlights article + article { border-left: 0; border-top: 1px solid #cbdce9; }
+  .mgt-home-process ol { grid-template-columns: 1fr; }
+  .mgt-home-process li > svg { margin-left: auto; }
+  .mgt-home-action > .mgt-container { align-items: flex-start; flex-direction: column; }
+}
+@media (max-width: 600px) {
+  .mgt-hs-slide { height: 470px; min-height: 470px; }
+  .mgt-hs-slide::after { background: linear-gradient(180deg,rgba(5,35,66,.05) 0%,rgba(5,35,66,.12) 28%,rgba(5,35,66,.98) 58%,rgba(5,35,66,.99) 100%); }
+  .mgt-hs-photo { top: 0; left: 0; right: 0; width: 100%; height: 58%; object-fit: cover; object-position: center; }
+  .mgt-hs-copy { justify-content: flex-end; padding: 0 var(--mgt-gutter) 55px; }
+  .mgt-shell .mgt-hs-copy :is(h1,h2) { font-size: clamp(1.8rem,8vw,2.5rem); max-width: 17ch; }
+  .mgt-shell .mgt-hs-copy p { font-size: 14px; margin-bottom: 13px; }
+  .mgt-hs-copy .mgt-btn { min-height: 42px; padding-inline: 14px; font-size: 13px; }
+  .mgt-hs-controls { left: var(--mgt-gutter); bottom: 10px; }
+  .mgt-home-highlights { margin-top: 10px; margin-bottom: 22px; }
+  .mgt-home-highlights article { padding: 12px 14px; }
+  .mgt-home-section-head { align-items: flex-start; flex-direction: column; }
+  .mgt-home-service-grid,.mgt-svc-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mgt-svc-card.is-compact .mgt-svc-body { padding: 10px; }
+  .mgt-svc-card.is-compact .mgt-svc-body h3 { font-size: 14px; }
+  .mgt-svc-card.is-compact .mgt-price-tag b { font-size: 12px; }
+  .mgt-svc-card.is-compact .mgt-svc-actions .mgt-btn { font-size: 12px; min-height: 35px; }
+  .mgt-page-hero-grid { grid-template-columns: 1fr; }
+  .mgt-page-hero-art { max-height: 210px; }
+  .mgt-contact-cards { grid-template-columns: 1fr; }
+  .mgt-footer-grid { grid-template-columns: 1fr 1fr; gap: 20px 14px; }
+  .mgt-footer-brand { grid-column: 1 / -1; }
+  .mgt-footer-base { flex-direction: column; }
+}
+@media (max-width: 380px) {
+  .mgt-home-service-grid,.mgt-svc-grid { grid-template-columns: 1fr; }
+}
