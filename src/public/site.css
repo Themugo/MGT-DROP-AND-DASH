@@ -766,3 +766,58 @@ body.mgt-no-scroll { overflow: hidden; }
 @media (max-width: 420px) {
   .mgt-footer-grid, .mgt-footer-useful { grid-template-columns: 1fr; }
 }
+
+/* Laundry catalogue page: service-led, calm and operational rather than promotional. */
+.mgt-laundry-page-hero {
+  position: relative;
+  padding: clamp(34px, 4.8vw, 58px) 0;
+  background: linear-gradient(115deg, #f7fbfe 0%, #edf6fc 58%, #e6f3f8 100%);
+  border-bottom: 1px solid #dce8f1;
+}
+.mgt-laundry-page-hero .mgt-page-hero-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, .88fr);
+  gap: clamp(30px, 5vw, 72px);
+}
+.mgt-laundry-page-hero .mgt-page-hero-copy { max-width: 610px; }
+.mgt-laundry-page-hero .mgt-kicker { margin-bottom: 10px; }
+.mgt-laundry-page-hero h1 { max-width: 12ch; font-size: clamp(38px, 4.5vw, 56px); }
+.mgt-laundry-page-hero .mgt-lead { max-width: 57ch; margin-top: 16px; font-size: clamp(16px, 1.35vw, 18px); }
+.mgt-laundry-page-hero .mgt-hero-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 25px; }
+.mgt-laundry-page-hero .mgt-hero-ctas .mgt-btn { min-height: 48px; padding-inline: 20px; }
+.mgt-laundry-hero-photo { position: relative; min-width: 0; aspect-ratio: 1.42 / 1; overflow: hidden; border-radius: 22px; background: #dceaf2; box-shadow: 0 16px 38px rgba(8, 32, 58, .14); }
+.mgt-laundry-hero-photo::after { position: absolute; content: ''; inset: 45% 0 0; background: linear-gradient(180deg, transparent, rgba(8,32,58,.58)); pointer-events: none; }
+.mgt-laundry-hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.mgt-laundry-photo-caption { position: absolute; z-index: 1; left: 18px; bottom: 17px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; background: rgba(8,32,58,.76); color: #fff; font-size: 13px; font-weight: 750; backdrop-filter: blur(8px); }
+.mgt-laundry-photo-caption svg { width: 17px; height: 17px; }
+.mgt-laundry-page-hero + .mgt-catalogue { padding-top: 36px; }
+.mgt-laundry-availability { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(240px, .75fr); gap: 18px; align-items: stretch; }
+.mgt-laundry-status { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 20px; padding: clamp(24px, 3vw, 34px); border: 1px solid #d9e7f0; border-radius: 20px; background: linear-gradient(120deg, #f6fbfe, #edf6fc); }
+.mgt-laundry-status-icon { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; color: #087c9c; background: #d9f0f8; }
+.mgt-laundry-status-icon svg { width: 25px; height: 25px; }
+.mgt-laundry-status .mgt-kicker { margin: 0 0 7px; font-size: 11px; }
+.mgt-laundry-status h2 { max-width: 24ch; font-size: clamp(21px, 2.2vw, 27px); line-height: 1.2; }
+.mgt-laundry-status > div > p:not(.mgt-kicker) { max-width: 68ch; margin: 10px 0 0; color: var(--mgt-body); font-size: 14px; }
+.mgt-laundry-status-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 19px; }
+.mgt-laundry-status-actions .mgt-btn { min-height: 42px; padding-inline: 15px; font-size: 13px; }
+.mgt-laundry-enquiry-note { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 25px; border: 1px solid var(--mgt-line); border-radius: 20px; background: #fff; box-shadow: 0 5px 18px rgba(9,43,77,.045); }
+.mgt-laundry-enquiry-note .mgt-kicker { margin-bottom: 8px; font-size: 10px; }
+.mgt-laundry-enquiry-note h3 { font-size: 19px; }
+.mgt-laundry-enquiry-note p { margin: 8px 0 15px; color: var(--mgt-muted); font-size: 13px; }
+.mgt-laundry-enquiry-note .mgt-text-link { display: inline-flex; align-items: center; gap: 7px; color: var(--mgt-teal-text); font-weight: 750; text-decoration: none; }
+.mgt-laundry-enquiry-note .mgt-text-link svg { width: 17px; height: 17px; }
+@media (max-width: 860px) {
+  .mgt-laundry-page-hero .mgt-page-hero-grid { grid-template-columns: 1fr 1fr; gap: 24px; }
+  .mgt-laundry-availability { grid-template-columns: 1fr; }
+  .mgt-laundry-enquiry-note { padding: 21px 24px; }
+}
+@media (max-width: 600px) {
+  .mgt-laundry-page-hero { padding: 30px 0 26px; }
+  .mgt-laundry-page-hero .mgt-page-hero-grid { grid-template-columns: 1fr; gap: 22px; }
+  .mgt-laundry-page-hero h1 { font-size: clamp(35px, 10vw, 46px); }
+  .mgt-laundry-page-hero .mgt-hero-ctas { margin-top: 19px; }
+  .mgt-laundry-hero-photo { aspect-ratio: 16 / 10; border-radius: 16px; }
+  .mgt-laundry-availability { gap: 12px; }
+  .mgt-laundry-status { grid-template-columns: 1fr; gap: 13px; padding: 21px; }
+  .mgt-laundry-status-actions { flex-direction: column; align-items: stretch; }
+  .mgt-laundry-status-actions .mgt-btn { justify-content: center; }
+}

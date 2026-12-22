@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { PublicService } from './catalogue';
 import { FAMILY_LABEL, MODE_LABEL, QUOTE_BASES, audienceText, bookPath, money, priceLine, priceSummary, servesSegment, servicePath, summaryText, unitText } from './catalogue';
 import { Icon, Scene, ServiceImage } from './Illustrations';
+import { homeImages } from '../images';
 import type { SceneName } from './Illustrations';
 import { Link } from './SiteChrome';
 import { PriceTag, ServiceCard } from './ServiceCard';
@@ -41,30 +42,43 @@ export function CataloguePage({ variant, services, loaded }: { variant: Catalogu
   const grouped = variant === 'cleaning' && !filtered;
 
   return <>
-    <section className="mgt-page-hero">
+    <section className={`mgt-page-hero${variant === 'laundry' ? ' mgt-laundry-page-hero' : ''}`}>
       <div className="mgt-container mgt-page-hero-grid">
-        <div><p className="mgt-kicker">{v.eyebrow}</p><h1>{v.title}</h1><p className="mgt-lead">{v.intro}</p>
+        <div className="mgt-page-hero-copy">
+          <p className="mgt-kicker">{v.eyebrow}</p>
+          <h1>{v.title}</h1>
+          <p className="mgt-lead">{v.intro}</p>
+          {variant === 'laundry' && <div className="mgt-hero-ctas">
+            <Link to="/contact" className="mgt-btn mgt-btn-primary">Ask about laundry care</Link>
+            <Link to="/how-it-works" className="mgt-btn mgt-btn-outline">How it works</Link>
+          </div>}
           {variant === 'commercial' && <div className="mgt-hero-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book for Your Business</Link><Link to="/contact" className="mgt-btn mgt-btn-outline">Talk to us about a contract</Link></div>}
           {variant === 'residential' && <div className="mgt-hero-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book for Your Home</Link></div>}
         </div>
-        <div className="mgt-page-hero-art"><Scene name={v.scene} /></div>
+        {variant === 'laundry'
+          ? <div className="mgt-laundry-hero-photo">
+              <img src={homeImages.washing.src} alt={homeImages.washing.alt} width="720" height="540" fetchPriority="high" />
+              <span className="mgt-laundry-photo-caption"><Icon.sparkle /> Laundry & garment care</span>
+            </div>
+          : <div className="mgt-page-hero-art"><Scene name={v.scene} /></div>}
       </div>
     </section>
     <section className="mgt-section mgt-catalogue">
       <div className="mgt-container">
-        <form className="mgt-filters" role="search" aria-label="Filter services" onSubmit={e => e.preventDefault()}>
+        {(!loaded || base.length > 0) && <form className="mgt-filters" role="search" aria-label="Filter services" onSubmit={e => e.preventDefault()}>
           <label className="mgt-search"><Icon.search /><span className="mgt-sr">Search services</span>
-            <input type="search" placeholder="Search services" value={query} onChange={e => setQuery(e.target.value)} maxLength={80} /></label>
+            <input type="search" placeholder="Search published services" value={query} onChange={e => setQuery(e.target.value)} maxLength={80} /></label>
           {showFamily && <fieldset className="mgt-chip-group"><legend className="mgt-sr">Service type</legend>
             {(['all', 'laundry', 'cleaning'] as const).map(f => <label key={f} className={family === f ? 'is-on' : ''}><input type="radio" name="family" checked={family === f} onChange={() => setFamily(f)} />{f === 'all' ? 'All services' : FAMILY_LABEL[f]}</label>)}
           </fieldset>}
           {showSegment && <fieldset className="mgt-chip-group"><legend className="mgt-sr">Customer type</legend>
             {(['all', 'residential', 'commercial'] as const).map(f => <label key={f} className={segment === f ? 'is-on' : ''}><input type="radio" name="segment" checked={segment === f} onChange={() => setSegment(f)} />{f === 'all' ? 'Everyone' : f === 'residential' ? 'Homes' : 'Businesses'}</label>)}
           </fieldset>}
-        </form>
-        <p className="mgt-result-count" role="status" aria-live="polite">{loaded ? `${results.length} ${results.length === 1 ? 'service' : 'services'} available online` : 'Loading services…'}</p>
+        </form>}
+        {loaded && base.length > 0 && <p className="mgt-result-count" role="status" aria-live="polite">{results.length} {results.length === 1 ? 'published service' : 'published services'} available for online booking</p>}
         {!loaded ? <div className="mgt-skeleton-grid" aria-busy="true"><span /><span /><span /></div>
-          : !base.length ? <EmptyCatalogue />
+          : !base.length && variant === 'laundry' ? <LaundryAvailability />
+            : !base.length ? <EmptyCatalogue />
             : !results.length ? <div className="mgt-empty-state is-compact"><h3>No services match your filters</h3><p>Try a different search or clear the filters.</p>
               <button type="button" className="mgt-btn mgt-btn-ghost" onClick={() => { setQuery(''); setFamily('all'); setSegment('all'); }}>Clear filters</button></div>
               : grouped ? CLEANING_GROUPS.map(g => ({ ...g, items: results.filter(s => s.category_code === g.code) })).filter(g => g.items.length).map(g =>
@@ -76,6 +90,29 @@ export function CataloguePage({ variant, services, loaded }: { variant: Catalogu
       <div><h2>Not sure which service you need?</h2><p>Tell us about the job and MGT will recommend the right service or prepare a quote.</p></div>
       <Link to="/contact" className="mgt-btn mgt-btn-primary">Get in touch</Link></div></section>
   </>;
+}
+
+function LaundryAvailability() {
+  return <section className="mgt-laundry-availability" aria-label="Laundry service availability">
+    <div className="mgt-laundry-status">
+      <span className="mgt-laundry-status-icon"><Icon.calendar /></span>
+      <div>
+        <p className="mgt-kicker">Online booking availability</p>
+        <h2>Laundry services are not yet open for online booking</h2>
+        <p>MGT publishes laundry services here once the service details, approved pricing and operating areas are confirmed. We do not display unapproved services or estimated prices.</p>
+        <div className="mgt-laundry-status-actions">
+          <Link to="/contact" className="mgt-btn mgt-btn-primary">Make a laundry enquiry</Link>
+          <Link to="/how-it-works" className="mgt-btn mgt-btn-outline">See how it works</Link>
+        </div>
+      </div>
+    </div>
+    <aside className="mgt-laundry-enquiry-note">
+      <span className="mgt-kicker">Have a specific laundry need?</span>
+      <h3>Tell us what you need cleaned.</h3>
+      <p>Share a few details with MGT and the team can advise on the appropriate next step.</p>
+      <Link to="/contact" className="mgt-text-link">Contact MGT <Icon.arrow /></Link>
+    </aside>
+  </section>;
 }
 
 // ------------------------------------------------------------------ service detail
