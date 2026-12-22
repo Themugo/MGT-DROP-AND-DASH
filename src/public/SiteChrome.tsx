@@ -104,38 +104,37 @@ export function SiteHeader({ route, services, account, onSignOut, workspace }: H
 
 // ------------------------------------------------------------------ footer
 export function SiteFooter({ services, zones }: { services: PublicService[]; zones: PublicZone[] }) {
-  const laundry = services.filter(s => s.service_family === 'laundry').slice(0, 6);
-  const cleaning = services.filter(s => s.service_family === 'cleaning').slice(0, 6);
+  const laundry = services.filter(s => s.service_family === 'laundry').slice(0, 4);
+  const cleaning = services.filter(s => s.service_family === 'cleaning').slice(0, 4);
   return <footer className="mgt-site-footer">
     <div className="mgt-footer-grid">
       <div className="mgt-footer-brand">
         <BrandLockup inverse />
-        <p>Laundry and cleaning services for homes and businesses. Choose a service, book online and follow every request from your MGT account.</p>
-        <p><a href={contact.phoneHref}>{contact.phone}</a><br /><a href={contact.emailHref}>{contact.email}</a></p>
-        <Link to="/book" className="mgt-btn mgt-btn-light">Book a Service</Link>
+        <p>Laundry and cleaning services for homes and businesses. Book a service and follow your request through your MGT account.</p>
+        <div className="mgt-footer-contact"><a href={contact.phoneHref}>{contact.phone}</a><a href={contact.emailHref}>{contact.email}</a></div>
       </div>
-      <nav aria-label="Laundry services"><h2>Laundry</h2><ul>
+      <nav aria-label="Laundry links"><h2>Laundry</h2><ul>
         <li><Link to="/laundry">All laundry services</Link></li>
         {laundry.map(s => <li key={s.id}><Link to={servicePath(s)}>{s.name}</Link></li>)}
       </ul></nav>
-      <nav aria-label="Cleaning services"><h2>Cleaning</h2><ul>
+      <nav aria-label="Cleaning links"><h2>Cleaning</h2><ul>
         <li><Link to="/cleaning">All cleaning services</Link></li>
-        {cleaning.map(s => <li key={s.id}><Link to={servicePath(s)}>{s.name}</Link></li>)}
+        <li><Link to="/residential">Residential cleaning</Link></li>
+        <li><Link to="/commercial">Office &amp; commercial</Link></li>
+        {cleaning.slice(0, 2).map(s => <li key={s.id}><Link to={servicePath(s)}>{s.name}</Link></li>)}
       </ul></nav>
-      <nav aria-label="Customers"><h2>Customers</h2><ul>
-        <li><Link to="/residential">Residential services</Link></li>
-        <li><Link to="/commercial">Commercial services</Link></li>
-        <li><Link to="/pricing">Pricing</Link></li>
-        <li><Link to="/account">My account</Link></li>
-      </ul></nav>
-      <nav aria-label="Company"><h2>Company</h2><ul>
-        <li><Link to="/about">About</Link></li>
-        <li><Link to="/how-it-works">How It Works</Link></li>
-        <li><Link to="/contact">Contact</Link></li>
-      </ul></nav>
-      <div className="mgt-footer-areas"><h2>Service areas</h2>
-        {zones.length ? <ul>{zones.map(z => <li key={z.id}><Icon.pin />{z.name}</li>)}</ul>
-          : <p>Coverage is checked for your address when you book.</p>}
+      <div className="mgt-footer-useful">
+        <nav aria-label="Customer links"><h2>Customer help</h2><ul>
+          <li><Link to="/book">Book a service</Link></li>
+          <li><Link to="/pricing">Pricing</Link></li>
+          <li><Link to="/account">My account</Link></li>
+          <li><Link to="/how-it-works">How It Works</Link></li>
+          <li><Link to="/contact">Contact MGT</Link></li>
+        </ul></nav>
+        <div className="mgt-footer-areas"><h2>Service areas</h2>
+          {zones.length ? <ul>{zones.slice(0, 4).map(z => <li key={z.id}><Icon.pin />{z.name}</li>)}</ul>
+            : <p>Enter your address during booking to check coverage.</p>}
+        </div>
       </div>
     </div>
     <div className="mgt-footer-base">

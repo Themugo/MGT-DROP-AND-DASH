@@ -9,11 +9,19 @@ import { ServiceCard } from './ServiceCard';
 const available = (services: PublicService[], mode: 'collection_delivery') => services.some(s => s.available_modes.includes(mode));
 
 export function EmptyCatalogue({ compact = false }: { compact?: boolean }) {
-  return <div className={`mgt-empty-state ${compact ? 'is-compact' : ''}`}>
-    <Icon.sparkle />
-    <h3>Services are being prepared for online booking</h3>
-    <p>Only services that MGT has approved, verified and made available in a service area are listed here. Please check back soon.</p>
-  </div>;
+  return <section className={`mgt-catalogue-empty ${compact ? 'is-compact' : ''}`} aria-label="Service availability">
+    <span className="mgt-catalogue-empty-mark"><Icon.sparkle /></span>
+    <div className="mgt-catalogue-empty-copy">
+      <p className="mgt-kicker">Service availability</p>
+      <h3>Online bookings are being opened in phases</h3>
+      <p>MGT only lists services after their operating process, pricing and service-area availability have been approved. No services are currently open for online booking in this catalogue.</p>
+    </div>
+    <div className="mgt-catalogue-empty-actions">
+      <Link to="/laundry" className="mgt-btn mgt-btn-ghost">Laundry services</Link>
+      <Link to="/cleaning" className="mgt-btn mgt-btn-ghost">Cleaning services</Link>
+      <Link to="/contact" className="mgt-btn mgt-btn-primary">Contact MGT</Link>
+    </div>
+  </section>;
 }
 
 const BOOK: [string, string] = ['Book a Service', '/book'];
@@ -31,9 +39,9 @@ const highlights = [
 ];
 
 const steps = [
-  ['Choose a service', 'Select laundry or cleaning and review the details.'],
-  ['Book or request a quote', 'Choose an available option and send your request.'],
-  ['MGT takes it from here', 'Follow the request and updates in your account.'],
+  ['Choose a service', 'Browse the published laundry and cleaning services.'],
+  ['Send your request', 'Choose an available option and provide the service details.'],
+  ['Follow the progress', 'MGT confirms your request and shares updates in your account.'],
 ];
 
 export function HomePage({ services, loaded }: { services: PublicService[]; loaded: boolean }) {
@@ -65,10 +73,11 @@ export function HomePage({ services, loaded }: { services: PublicService[]; load
           : <div className="mgt-svc-grid mgt-home-service-grid">{featured.map(service => <ServiceCard key={service.id} service={service} compact />)}</div>}
     </section>
 
-    <section className="mgt-home-process" aria-labelledby="mgt-home-process-title"><div className="mgt-container"><header className="mgt-home-section-head"><div><p className="mgt-kicker">Simple process</p><h2 id="mgt-home-process-title">How It Works</h2></div><Link to="/how-it-works" className="mgt-text-link">See the full process <Icon.arrow /></Link></header>
-      <ol>{steps.map(([title, text], i) => <li key={title}><span className="mgt-home-step-no">{i + 1}</span><div><b>{title}</b><p>{text}</p></div>{i < steps.length - 1 && <Icon.arrow />}</li>)}</ol>
+    <section className="mgt-home-process" aria-labelledby="mgt-home-process-title"><div className="mgt-container">
+      <header className="mgt-home-section-head"><div><p className="mgt-kicker">A clear customer journey</p><h2 id="mgt-home-process-title">How It Works</h2><p>Three straightforward steps from choosing a service to tracking your request.</p></div><Link to="/how-it-works" className="mgt-text-link">Full process <Icon.arrow /></Link></header>
+      <ol>{steps.map(([title, text], i) => <li key={title}><span className="mgt-home-step-no">{i + 1}</span><div><b>{title}</b><p>{text}</p></div></li>)}</ol>
     </div></section>
 
-    <section className="mgt-home-action"><div className="mgt-container"><div><p className="mgt-kicker is-light">Need help choosing?</p><h2>Tell us what you need cleaned.</h2><p>Start a booking or send an enquiry. MGT will guide you to the right next step.</p></div><div className="mgt-hs-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link><Link to="/contact" className="mgt-btn mgt-btn-light">Make an Enquiry</Link></div></div></section>
+    <section className="mgt-home-action"><div className="mgt-container"><div><p className="mgt-kicker is-light">Need assistance?</p><h2>Not sure where to start?</h2><p>Contact MGT for help choosing the right laundry or cleaning service.</p></div><div className="mgt-hs-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link><Link to="/contact" className="mgt-btn mgt-btn-light">Make an Enquiry</Link></div></div></section>
   </div>;
 }
