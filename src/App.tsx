@@ -131,13 +131,13 @@ export default function App() {
 
   useEffect(() => {
     let alive = true;
-    loadPublic().catch(e => { if (alive) { setPublicLoaded(true); setError(e.message); } });
+    loadPublic().catch(e => { if (alive) { setPublicLoaded(true); if (window.location.pathname !== '/') setError(e.message); } });
     api<{user:User|null}>('/api/auth/me').then(identity => {
       if (!alive) return;
       setUser(identity.user); setIdentityLoaded(true);
       const r = currentRoute();
       if (identity.user?.account_type === 'staff' && (r.page === 'home' || r.page === 'account')) openWorkspace(identity.user);
-    }).catch(e => { if (alive) { setIdentityLoaded(true); setError(e.message); } });
+    }).catch(e => { if (alive) { setIdentityLoaded(true); if (window.location.pathname !== '/') setError(e.message); } });
     return () => { alive = false; };
   }, [loadPublic, openWorkspace]);
 

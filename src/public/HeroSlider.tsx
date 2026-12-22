@@ -43,7 +43,8 @@ export function HeroSlider({ slides }: { slides: Slide[] }) {
               <Link to={s.secondary[1]} className="mgt-btn mgt-btn-light mgt-btn-lg">{s.secondary[0]}</Link>
             </div>
           </div>
-          <img src={s.src} alt={s.alt} loading={i === 0 ? 'eager' : 'lazy'} />
+          <img className="mgt-hs-bg" src={s.src} alt="" aria-hidden="true" />
+          <img className="mgt-hs-photo" src={s.src} alt={s.alt} loading={i === 0 ? 'eager' : 'lazy'} />
         </div>;
       })}
     </div>
@@ -51,7 +52,7 @@ export function HeroSlider({ slides }: { slides: Slide[] }) {
       <button type="button" onClick={() => go(active - 1)} aria-label="Previous slide">‹</button>
       {items.map((s, i) => <button key={s.src} type="button" className="mgt-hs-dot" aria-label={`Go to slide ${i + 1}`} aria-current={i === active} onClick={() => go(i)} />)}
       <button type="button" onClick={() => go(active + 1)} aria-label="Next slide">›</button>
-      <button type="button" className="mgt-hs-pause" onClick={() => setPaused(v => !v)}>{paused ? 'Play' : 'Pause'}</button>
+      <button type="button" className="mgt-hs-pause" aria-label={paused ? 'Play slideshow' : 'Pause slideshow'} onClick={() => setPaused(v => !v)}>{paused ? '▶' : '❚❚'}</button>
     </div>
   </section>;
 }

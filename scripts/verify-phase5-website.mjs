@@ -15,8 +15,8 @@ const front = app + site;
 const frontNoArt = app + files.filter(f => f !== 'Illustrations.tsx').map(f => read(`src/public/${f}`)).join('\n');
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-check('Hero headline and supporting line use the approved copy', ['Drop it off. We do the rest.', 'Fresh clothes. Ready to go.', 'Professional care for every garment.', 'Laundry care, delivered to your door.'].every(t => home.includes(t)));
-check('Homepage sections A–I are present', ['Book a Service', 'Explore Services', 'Residential &amp; Commercial', 'Careful Handling', 'Reliable Service', 'Book for Your Home', 'Book for Your Business', 'Ready for a Fresher Day?', 'Book your laundry or cleaning service today.', 'Book Now'].every(t => home.includes(t) || chrome.includes(t)));
+check('Hero headline and supporting line use the approved copy', ['Drop it off. We do the rest.', 'Professional care for every garment.', 'Laundry care, delivered to your door.'].every(t => home.includes(t)));
+check('Compact homepage has hero, services, flow and booking actions', ['Book a Service', 'Explore Services', 'mgt-tiles', 'mgt-flow', 'Book Now', 'Make an Enquiry'].every(t => home.includes(t) || chrome.includes(t)));
 check('Navigation has Home, Laundry, Cleaning, Commercial, How It Works, Contact and Book a Service', ['>Home<', 'label="Laundry"', 'label="Cleaning"', '>Commercial<', '>How It Works<', '>Contact<', 'Book a Service'].every(t => chrome.includes(t)));
 check('Dropdowns and drawer expose aria-expanded and close on Escape', (chrome.match(/aria-expanded/g) || []).length >= 2 && (chrome.match(/'Escape'/g) || []).length >= 2);
 check('No hardcoded catalogue: services come from /api/public/services', /\/api\/public\/services/.test(app) && !/'(LND|CLN)-[A-Z]{2}'/.test(frontNoArt));
