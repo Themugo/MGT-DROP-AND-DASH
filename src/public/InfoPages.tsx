@@ -1,3 +1,4 @@
+import { contact } from '../contact';
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/http';
 import type { PublicService } from './catalogue';
@@ -64,6 +65,7 @@ export function ContactPage({ services }: { services: PublicService[] }) {
       <article className="mgt-contact-card"><span className="mgt-icon-badge"><Icon.list /></span><h2>Request a quote</h2><p>For larger, commercial or specialist work, describe what you need and MGT will prepare a quote for your approval.</p>
         <Link to={quoteService ? `/book/${quoteService.slug}?intent=quote` : '/book?intent=quote'} className="mgt-btn mgt-btn-ghost">Request a Quote</Link></article>
       <article className="mgt-contact-card"><span className="mgt-icon-badge"><Icon.chat /></span><h2>Questions and support</h2><p>Signed-in customers can send a support message about any booking, quote or invoice from the Support tab of their account.</p><Link to="/account" className="mgt-btn mgt-btn-ghost">Go to my account</Link></article>
+      <article className="mgt-contact-card"><span className="mgt-icon-badge"><Icon.chat /></span><h2>Call or email us</h2><p><a href={contact.phoneHref}>{contact.phone}</a><br /><a href={contact.emailHref}>{contact.email}</a></p></article>
     </div></section>
     {branches.length > 0 && <section className="mgt-section mgt-section-tint"><div className="mgt-container"><header className="mgt-sec-head"><h2>Our branches</h2></header>
       <ul className="mgt-branch-list">{branches.map(b => <li key={b.id}><Icon.pin /><div><b>{b.name}</b>{addressText(b.address) && <span>{addressText(b.address)}</span>}</div></li>)}</ul></div></section>}

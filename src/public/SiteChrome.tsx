@@ -1,3 +1,4 @@
+import { contact } from '../contact';
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { Icon } from './Illustrations';
@@ -110,6 +111,7 @@ export function SiteFooter({ services, zones }: { services: PublicService[]; zon
       <div className="mgt-footer-brand">
         <BrandLockup inverse />
         <p>Laundry and cleaning services for homes and businesses. Choose a service, book online and follow every request from your MGT account.</p>
+        <p><a href={contact.phoneHref}>{contact.phone}</a><br /><a href={contact.emailHref}>{contact.email}</a></p>
         <Link to="/book" className="mgt-btn mgt-btn-light">Book a Service</Link>
       </div>
       <nav aria-label="Laundry services"><h2>Laundry</h2><ul>
