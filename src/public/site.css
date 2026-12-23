@@ -870,3 +870,11 @@ body.mgt-no-scroll { overflow: hidden; }
 .mgt-direct { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
 .mgt-direct a { overflow-wrap: anywhere; }
 @media (max-width: 860px) { .mgt-reach, .mgt-direct { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- hero photos are never cropped */
+.mgt-shell .mgt-hs-slide { height: clamp(420px, 64vh, 560px); min-height: 0; }
+.mgt-shell .mgt-hs-photo { top: 0; right: 0; left: auto; width: 58%; height: 100%; max-width: none; object-fit: contain; object-position: right center; }
+@media (max-width: 760px) {
+  .mgt-shell .mgt-hs-slide { height: 580px; }
+  .mgt-shell .mgt-hs-photo { left: 0; width: 100%; height: 50%; object-position: center; }
+}
