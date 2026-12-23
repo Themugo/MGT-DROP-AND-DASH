@@ -68,6 +68,9 @@ export function AboutPage() {
 
 type Branch = { id: string; name: string; address: Record<string, string> | null };
 export function ContactPage() {
+  const [branches, setBranches] = useState<Branch[]>([]);
+  useEffect(() => { apiRequest<{ branches: Branch[] }>('/api/public/branches').then(d => setBranches(d.branches)).catch(() => setBranches([])); }, []);
+  const addressText = (a: Branch['address']) => a ? Object.values(a).filter(v => typeof v === 'string' && v.trim()).join(', ') : '';
   return <div className="mgt-how">
     <section className="mgt-how-hero"><div className="mgt-container">
       <p className="mgt-kicker">Contact MGT</p>
@@ -85,7 +88,8 @@ export function ContactPage() {
     <section className="mgt-how-account"><div className="mgt-container mgt-how-block mgt-direct">
       <div><h2>Speak to the MGT team</h2><p>For general enquiries, you can reach us directly by phone or email.</p>
         <p>Phone: <a href={contact.phoneHref}>{contact.phone}</a><br />Email: <a href={contact.emailHref}>{contact.email}</a></p></div>
-      <div><h2>Where we operate</h2><p>MGT serves homes and businesses in supported service areas. Enter your address during booking to check whether your selected service is available at your location.</p></div>
+      <div><h2>Where we operate</h2><p>MGT serves homes and businesses in supported service areas. Enter your address during booking to check whether your selected service is available at your location.</p>
+        {branches.length > 0 && <ul className="mgt-branch-list">{branches.map(b => <li key={b.id}><Icon.pin /><div><b>{b.name}</b>{addressText(b.address) && <span>{addressText(b.address)}</span>}</div></li>)}</ul>}</div>
     </div></section>
     <section className="mgt-how-cta"><div className="mgt-container">
       <div><h2>Need a fresher day?</h2><p>Let MGT take laundry and cleaning off your to-do list.</p></div>
