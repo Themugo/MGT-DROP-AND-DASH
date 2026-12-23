@@ -53,7 +53,6 @@ export function SiteHeader({ route, services, account, onSignOut, workspace }: H
   const [drawer, setDrawer] = useState(false);
   const menuId = useId();
   const laundry = services.filter(s => s.service_family === 'laundry');
-  const cleaning = services.filter(s => s.service_family === 'cleaning');
   const close = () => setDrawer(false);
   useEffect(() => { setDrawer(false); }, [route]);
   useEffect(() => {
@@ -80,13 +79,11 @@ export function SiteHeader({ route, services, account, onSignOut, workspace }: H
             {laundry.map(s => <li key={s.id}><Link to={servicePath(s)} onClick={() => { done(); close(); }}>{s.name}</Link></li>)}
             {!laundry.length && <li className="mgt-menu-note">Services appear here once they are published.</li>}
           </ul>}</Dropdown>
-          <Dropdown label="Cleaning" active={isFamily('cleaning') || is('residential')} id={`${menuId}-cleaning`}>{done => <ul>
-            <li><Link to="/cleaning" className="mgt-menu-lead" onClick={() => { done(); close(); }}>All cleaning services <Icon.arrow /></Link></li>
-            <li><Link to="/residential" onClick={() => { done(); close(); }}>For homes</Link></li>
-            <li><Link to="/commercial" onClick={() => { done(); close(); }}>For businesses</Link></li>
-            {cleaning.map(s => <li key={s.id}><Link to={servicePath(s)} onClick={() => { done(); close(); }}>{s.name}</Link></li>)}
+          <Dropdown label="Cleaning" active={isFamily('cleaning') || is('residential') || is('commercial')} id={`${menuId}-cleaning`}>{done => <ul>
+            <li><Link to="/cleaning" className="mgt-menu-lead" onClick={() => { done(); close(); }}>All Cleaning Services <Icon.arrow /></Link></li>
+            <li><Link to="/residential" onClick={() => { done(); close(); }}>Home Cleaning</Link></li>
+            <li><Link to="/commercial" onClick={() => { done(); close(); }}>Business Cleaning</Link></li>
           </ul>}</Dropdown>
-          <li className="mgt-nav-item"><Link to="/commercial" className={`mgt-nav-link ${is('commercial') ? 'is-active' : ''}`} aria-current={current(is('commercial'))} onClick={close}>Commercial</Link></li>
           <li className="mgt-nav-item"><Link to="/how-it-works" className={`mgt-nav-link ${is('how') ? 'is-active' : ''}`} aria-current={current(is('how'))} onClick={close}>How It Works</Link></li>
           <li className="mgt-nav-item"><Link to="/contact" className={`mgt-nav-link ${is('contact') ? 'is-active' : ''}`} aria-current={current(is('contact'))} onClick={close}>Contact</Link></li>
         </ul>
@@ -119,8 +116,8 @@ export function SiteFooter({ services, zones }: { services: PublicService[]; zon
       </ul></nav>
       <nav aria-label="Cleaning links"><h2>Cleaning</h2><ul>
         <li><Link to="/cleaning">All cleaning services</Link></li>
-        <li><Link to="/residential">Residential cleaning</Link></li>
-        <li><Link to="/commercial">Office &amp; commercial</Link></li>
+        <li><Link to="/residential">Home Cleaning</Link></li>
+        <li><Link to="/commercial">Business Cleaning</Link></li>
         {cleaning.slice(0, 2).map(s => <li key={s.id}><Link to={servicePath(s)}>{s.name}</Link></li>)}
       </ul></nav>
       <div className="mgt-footer-useful">

@@ -14,6 +14,7 @@ import { Link, NavContext, SiteFooter, SiteHeader } from './public/SiteChrome';
 import { AuthPanel } from './public/AuthPanel';
 import type { SessionUser } from './public/AuthPanel';
 import { HomePage } from './public/HomePage';
+import { CleaningPage } from './public/CleaningPage';
 import { CataloguePage, PricingPage, ServiceDetailPage, ServiceUnavailablePage } from './public/CataloguePages';
 import { AboutPage, ContactPage, HowItWorksPage, LegalPage, NotFoundPage } from './public/InfoPages';
 import { BookingFlow, ServicePicker } from './public/BookingFlow';
@@ -299,8 +300,8 @@ export default function App() {
       case 'services': return meta('Laundry & Cleaning Services', 'Browse MGT laundry, residential cleaning and commercial cleaning services available to book online.');
       case 'laundry': return meta('Laundry Services', 'Wash and fold, wash and iron, ironing, dry cleaning, bulky bedding, stain treatment, delicate care and commercial laundry from MGT.');
       case 'cleaning': return meta('Cleaning Services', 'Residential standard and deep cleaning, move-in and move-out cleaning, office and commercial premises cleaning and specialist cleaning from MGT.');
-      case 'residential': return meta('Residential Laundry & Cleaning', 'Laundry and cleaning services for households. See what is included and book online.');
-      case 'commercial': return meta('Commercial Laundry & Cleaning', 'Laundry and cleaning for offices, workplaces and commercial premises. Book online or request a quote.');
+      case 'residential': return meta('Home Cleaning', 'Cleaning services for homes. Check availability, book or request a quote with MGT.');
+      case 'commercial': return meta('Business Cleaning', 'Cleaning for offices, workplaces and commercial premises. Check availability or request a quote from MGT.');
       case 'pricing': return meta('Pricing', 'How MGT prices laundry and cleaning: indicative prices, calculated estimates, quotations, confirmed charges and invoices in KES.');
       case 'how': return meta('How It Works', 'Choose a service, schedule collection or cleaning, and follow your request in your MGT account.');
       case 'about': return meta('About MGT', 'MGT Drop & Dash Laundry provides laundry and cleaning services for homes and businesses.');
@@ -324,7 +325,9 @@ export default function App() {
   const renderPublic = () => {
     switch (route.page) {
       case 'home': return <HomePage services={publicServices} loaded={publicLoaded} />;
-      case 'services': case 'laundry': case 'cleaning': case 'residential': case 'commercial':
+      case 'cleaning': case 'residential': case 'commercial':
+        return <CleaningPage key={route.page} initial={route.page === 'cleaning' ? 'all' : route.page} services={publicServices} loaded={publicLoaded} />;
+      case 'services': case 'laundry':
         return <CataloguePage key={route.page} variant={route.page} services={publicServices} loaded={publicLoaded} />;
       case 'service':
         if (!publicLoaded) return <div className="mgt-container mgt-section"><div className="mgt-skeleton-grid" aria-busy="true"><span /></div></div>;

@@ -821,3 +821,25 @@ body.mgt-no-scroll { overflow: hidden; }
   .mgt-laundry-status-actions { flex-direction: column; align-items: stretch; }
   .mgt-laundry-status-actions .mgt-btn { justify-content: center; }
 }
+
+/* ---------------------------------------------------------------- unified cleaning page */
+.mgt-clean-hero { background: var(--mgt-navy); color: #fff; }
+.mgt-clean-hero > div { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding-top: 28px; padding-bottom: 28px; }
+.mgt-shell .mgt-clean-hero h1 { color: #fff; font-size: clamp(1.7rem, 3vw, 2.4rem); margin: 0 0 10px; }
+.mgt-clean-hero p { color: #fff; margin: 0 0 16px; }
+.mgt-clean-hero img { width: 100%; height: 260px; object-fit: cover; border-radius: var(--mgt-r); }
+.mgt-clean-ctas { display: flex; flex-wrap: wrap; gap: 10px; }
+.mgt-clean-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-top: 20px; }
+.mgt-clean-panels a { border: 1px solid var(--mgt-line); border-top: 3px solid var(--mgt-teal); border-radius: var(--mgt-r-sm); padding: 16px 20px; color: var(--mgt-ink); text-decoration: none; }
+.mgt-clean-panels h2 { font-size: 1.2rem; margin: 0 0 4px; } .mgt-clean-panels p { margin: 0; }
+.mgt-clean-catalogue { padding-top: 28px; padding-bottom: 28px; scroll-margin-top: 90px; }
+.mgt-clean-empty { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; border: 1px solid var(--mgt-line); border-radius: var(--mgt-r-sm); padding: 18px 20px; }
+.mgt-clean-empty p { margin: 0; }
+.mgt-clean-steps { background: var(--mgt-bg); padding: 24px 0; }
+.mgt-clean-steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; list-style: none; padding: 0; margin: 0; }
+.mgt-clean-steps li { display: flex; gap: 10px; }
+.mgt-clean-steps i { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--mgt-navy); color: #fff; font-style: normal; }
+.mgt-clean-enquiry > div { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding-top: 24px; padding-bottom: 24px; }
+@media (max-width: 760px) { .mgt-clean-hero > div, .mgt-clean-panels, .mgt-clean-steps ol { grid-template-columns: 1fr; } .mgt-clean-hero img { height: 180px; } }
+.mgt-shell .mgt-clean section h2, .mgt-shell .mgt-clean-steps h2 { font-size: 1.6rem; margin: 0 0 12px; }
+.mgt-shell .mgt-clean-panels h2 { font-size: 1.2rem; }
