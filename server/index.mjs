@@ -10,6 +10,9 @@ import { promisify } from 'node:util';
 import { Pool } from 'pg';
 
 const scrypt = promisify(scryptCallback);
+import { clientIp, healthBody, isSharedAddress, mockPaymentsAllowed, originHost, safeDecode, trimOldest } from './lib/http-security.mjs';
+const TRUST_PROXY = process.env.MGT_TRUST_PROXY === 'true';
+const HOST = process.env.MGT_API_HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4179);
 const COOKIE = 'mgt_session';
 const SESSION_DAYS = 7;
@@ -39,7 +42,7 @@ function rateLimited(map, key, limit, windowMs) {
   const now = Date.now();
   const recent = (map.get(key) || []).filter(t => now - t < windowMs);
   map.set(key, recent);
-  if (map.size > 50000) map.clear();
+  trimOldest(map, 50000);
   return recent.length >= limit;
 }
 function noteAttempt(map, key) { const list = map.get(key) || []; list.push(Date.now()); map.set(key, list); }
@@ -71,7 +74,7 @@ const json = (res, status, body, headers = {}) => {
 const cookieValue = (req, name) => {
   const raw = req.headers.cookie || '';
   const item = raw.split(';').map(x => x.trim()).find(x => x.startsWith(`${name}=`));
-  return item ? decodeURIComponent(item.slice(name.length + 1)) : null;
+  return item ? safeDecode(item.slice(name.length + 1)) : null;
 };
 const cookieHeader = (value, maxAge) => `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`;
 async function readBody(req) {
@@ -119,9 +122,9 @@ function assertSameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return;
   const host = req.headers.host;
-  const originHost = new URL(origin).host;
-  const localDevOrigin = process.env.NODE_ENV !== 'production' && ['127.0.0.1:4173','127.0.0.1:4174'].includes(originHost);
-  if (!host || (originHost !== host && !localDevOrigin)) throw new HttpError(403, 'Cross-origin request rejected.', 'origin_rejected');
+  const source = originHost(origin);
+  const localDevOrigin = process.env.NODE_ENV !== 'production' && ['127.0.0.1:4173','127.0.0.1:4174'].includes(source);
+  if (!host || !source || (source !== host && !localDevOrigin)) throw new HttpError(403, 'Cross-origin request rejected.', 'origin_rejected');
 }
 async function dbIdentityCheck() {
   const raw = process.env.MGT_RUNTIME_DATABASE_URL;
@@ -454,11 +457,11 @@ async function routes(req, res, url, path, method, body, actor) {
 
   if (method === 'GET' && path === '/api/health') {
     const r = await db.query(`SELECT current_database() AS database, current_user AS role, current_setting('server_version') AS postgres_version`);
-    return json(res, 200, { status: 'ok', database: r.rows[0].database, role: r.rows[0].role, postgres_version: r.rows[0].postgres_version });
+    return json(res, 200, healthBody(process.env, r.rows[0]));
   }
 
   if (method === 'POST' && path === '/api/auth/register') {
-    const registrationKey = String(req.socket.remoteAddress || 'unknown');
+    const registrationKey = clientIp(req, TRUST_PROXY);
     if (rateLimited(registrationAttempts, registrationKey, 20, 60 * 60 * 1000)) throw new HttpError(429,'Too many registration attempts. Try again later.','rate_limited');
     noteAttempt(registrationAttempts, registrationKey);
     const email = emailValue(body.email); const password = passwordValue(body.password);
@@ -482,7 +485,11 @@ async function routes(req, res, url, path, method, body, actor) {
 
   if (method === 'POST' && path === '/api/auth/login') {
     const email = emailValue(body.email);
-    const attemptKey = `${req.socket.remoteAddress || 'unknown'}:${email}`;
+    const ip = clientIp(req, TRUST_PROXY);
+    const attemptKey = `${ip}:${email}`;
+    // Phase 8: cap failures per address too (password spraying). Skipped for loopback, where one proxy address stands for everyone.
+    const ipFailures = `failures:${ip}`;
+    if (!isSharedAddress(ip) && rateLimited(loginAttempts, ipFailures, 50, 15 * 60 * 1000)) throw new HttpError(429,'Too many sign-in attempts. Try again later.','rate_limited');
     const recent = loginAttempts.get(attemptKey) || [];
     const activeAttempts = recent.filter(t => Date.now() - t < 15 * 60 * 1000);
     if (activeAttempts.length >= 8) throw new HttpError(429,'Too many sign-in attempts. Try again later.','rate_limited');
@@ -494,6 +501,7 @@ async function routes(req, res, url, path, method, body, actor) {
     const passwordOk = await verifyPassword(String(body.password || '').slice(0,200), user?.password_hash || DUMMY_PASSWORD_HASH);
     if (!user || user.status !== 'active' || user.profile_status !== 'active' || !passwordOk) {
       loginAttempts.set(attemptKey,[...activeAttempts,Date.now()]);
+      noteAttempt(loginAttempts, ipFailures);
       await securityAudit({ actor: user ? { id: user.id, account_type: user.account_type } : null, action: 'auth.login_failed', entityType: 'auth_user', entityId: user?.id || null,
         details: { email, reason: !user ? 'unknown_account' : (user.status !== 'active' || user.profile_status !== 'active') ? 'account_inactive' : 'invalid_password' }, outcome: 'failed', requestId: currentRequest()?.context?.requestId });
       throw new HttpError(401,'Email or password is incorrect.','invalid_credentials');
@@ -512,9 +520,10 @@ async function routes(req, res, url, path, method, body, actor) {
   // MGT_DEV_LOG_PASSWORD_RESET_LINKS=true, the link is written to the API console for testing.
   if (method === 'POST' && path === '/api/auth/password-reset/request') {
     const email = emailValue(body.email);
-    const key = `${req.socket.remoteAddress || 'unknown'}:${email}`;
-    if (rateLimited(passwordResetAttempts, key, 5, 60 * 60 * 1000) || rateLimited(passwordResetAttempts, String(req.socket.remoteAddress || 'unknown'), 20, 60 * 60 * 1000)) throw new HttpError(429, 'Too many reset requests. Try again later.', 'rate_limited');
-    noteAttempt(passwordResetAttempts, key); noteAttempt(passwordResetAttempts, String(req.socket.remoteAddress || 'unknown'));
+    const ip = clientIp(req, TRUST_PROXY);
+    const key = `${ip}:${email}`;
+    if (rateLimited(passwordResetAttempts, key, 5, 60 * 60 * 1000) || rateLimited(passwordResetAttempts, ip, 20, 60 * 60 * 1000)) throw new HttpError(429, 'Too many reset requests. Try again later.', 'rate_limited');
+    noteAttempt(passwordResetAttempts, key); noteAttempt(passwordResetAttempts, ip);
     const deliveryConfigured = false;
     const u = await db.query(`SELECT u.id FROM public.auth_users u JOIN public.customers c ON c.id=u.customer_id WHERE lower(u.email)=lower($1) AND u.account_type='customer' AND u.status='active' AND c.status='active'`, [email]);
     if (u.rowCount) {
@@ -528,7 +537,7 @@ async function routes(req, res, url, path, method, body, actor) {
       message: deliveryConfigured ? 'If an account exists for that email, a reset link is on its way.' : 'If an account exists for that email, a reset has been prepared. Email delivery is not switched on yet, so please contact MGT support to complete it.' });
   }
   if (method === 'POST' && path === '/api/auth/password-reset/confirm') {
-    const ipKey = `confirm:${req.socket.remoteAddress || 'unknown'}`;
+    const ipKey = `confirm:${clientIp(req, TRUST_PROXY)}`;
     if (rateLimited(passwordResetAttempts, ipKey, 20, 60 * 60 * 1000)) throw new HttpError(429, 'Too many attempts. Try again later.', 'rate_limited');
     noteAttempt(passwordResetAttempts, ipKey);
     const token = typeof body.token === 'string' && body.token.length >= 20 && body.token.length <= 200 ? body.token : '';
@@ -2434,6 +2443,7 @@ async function routes(req, res, url, path, method, body, actor) {
   }
 
   if(method==='POST'&&path==='/api/integrations/payments/mock/callback'){
+    if(!mockPaymentsAllowed(process.env))throw new HttpError(404,'API route not found.','not_found');
     const secret=process.env.MGT_PAYMENT_WEBHOOK_SECRET;
     if(!secret)throw new HttpError(503,'Payment callback verification is not configured.');
     const supplied=String(req.headers['x-mgt-signature']||'');
@@ -2592,7 +2602,7 @@ const server = createServer(async (req,res)=>{
 try {
   await dbIdentityCheck();
   console.log('MGT runtime database identity verified.');
-  server.listen(PORT,'127.0.0.1',()=>console.log(`MGT API listening on http://127.0.0.1:${PORT}`));
+  server.listen(PORT,HOST,()=>console.log(`MGT API listening on http://${HOST}:${PORT}`));
 } catch (error) {
   console.error('MGT API startup blocked:',error.message);
   await pool.end();
