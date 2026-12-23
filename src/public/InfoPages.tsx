@@ -1,33 +1,48 @@
 import { contact } from '../contact';
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/http';
-import type { PublicService } from './catalogue';
 import { Icon, Scene } from './Illustrations';
 import { Link } from './SiteChrome';
 
+const HOW_STEPS: [string, string[]][] = [
+  ['Choose the service you need', ['Explore our laundry and cleaning services for homes and businesses. Open a service to check what’s included, who it serves, how pricing works and whether it’s available in your area.']],
+  ['Tell us what you need', ['Select the service arrangements available to you, such as collection and delivery, branch drop-off or on-site cleaning. Choose an available time where offered, enter your location and add any special instructions.',
+    'Sign in or create an account to submit your request and follow its progress. For collection and on-site services, we’ll check that your address is within our service area.']],
+  ['Review your price or quotation', ['Where approved rates apply, MGT calculates an estimate using the service details you provide.',
+    'If your request needs an assessment, submit a quotation request instead. Our team reviews the details and shares a quote for your approval before the work proceeds.']],
+  ['We take care of the work', ['Once submitted, your request is recorded for MGT’s review and confirmation. We’ll keep you updated through your customer account.',
+    'Laundry is received, processed and quality-checked. Cleaning work is carried out according to the relevant service requirements. You can use your account to follow progress, review quotations, access invoices and contact support.']],
+];
+const ACCOUNT_ITEMS = [
+  ['Your requests', 'View your submitted service requests and their progress.'],
+  ['Quotations', 'Review and approve quotations where applicable.'],
+  ['Invoices', 'Access available billing information.'],
+  ['Updates', 'Follow service updates and communicate with the MGT team.'],
+];
+
 export function HowItWorksPage() {
-  return <>
-    <section className="mgt-page-hero"><div className="mgt-container mgt-page-hero-grid">
-      <div><p className="mgt-kicker">How it works</p><h1>From booking to done, step by step</h1>
-        <p className="mgt-lead">Booking with MGT takes a few minutes. Here is exactly what happens after you choose a service.</p>
-        <div className="mgt-hero-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link><Link to="/services" className="mgt-btn mgt-btn-outline">Explore Services</Link></div></div>
-      <div className="mgt-page-hero-art"><Scene name="laundry" /></div>
+  return <div className="mgt-how">
+    <section className="mgt-how-hero"><div className="mgt-container">
+      <p className="mgt-kicker">How It Works</p>
+      <h1>A simpler way to get laundry and cleaning done.</h1>
+      <p>From choosing a service to receiving the finished work, MGT makes the process straightforward. Here’s what to expect at every stage.</p>
+      <div className="mgt-how-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link><Link to="/services" className="mgt-btn mgt-btn-light">Explore Services</Link></div>
     </div></section>
-    <section className="mgt-section"><div className="mgt-container">
-      <ol className="mgt-process">
-        <li><span className="mgt-step-no">1</span><div><h2>Choose a service</h2>
-          <p>Browse laundry or cleaning services and open a service to see what is included, who it is for, how it is priced and how it can be fulfilled in your area.</p></div></li>
-        <li><span className="mgt-step-no">2</span><div><h2>Schedule collection or cleaning</h2>
-          <p>Tell us whether the service is for your home or business, choose collection and delivery, branch drop-off or on-site service where available, and pick an open time if one is offered. Add any special instructions.</p>
-          <p>Sign in or create a free account so MGT can confirm the request and keep you updated. Collection and on-site services check that your address is inside a covered service area.</p></div></li>
-        <li><span className="mgt-step-no">3</span><div><h2>See your price or request a quote</h2>
-          <p>For measured services, MGT’s pricing service calculates an estimate from the approved rates and your details. Work that needs an assessment goes to a quote request instead; MGT reviews it and sends you a quote to approve.</p></div></li>
-        <li><span className="mgt-step-no">4</span><div><h2>Relax while MGT takes care of it</h2>
-          <p>Your request is recorded the moment you submit it and MGT confirms it. Laundry is received, processed and quality-checked; cleaning teams follow a service checklist. You can follow progress, approve quotes, view invoices and contact support from your account.</p></div></li>
-      </ol>
+    <section className="mgt-container mgt-how-block">
+      <h2>Your service journey, in four simple steps</h2>
+      <ol className="mgt-how-steps">{HOW_STEPS.map(([title, paragraphs], i) => <li key={title}>
+        <span>{String(i + 1).padStart(2, '0')}</span><h3>{title}</h3>{paragraphs.map(t => <p key={t}>{t}</p>)}
+      </li>)}</ol>
+    </section>
+    <section className="mgt-how-account"><div className="mgt-container mgt-how-block">
+      <h2>What you can manage from your MGT account</h2>
+      <ul>{ACCOUNT_ITEMS.map(([title, text]) => <li key={title}><b>{title}</b>{text}</li>)}</ul>
     </div></section>
-    <section className="mgt-final-cta"><div className="mgt-container mgt-final-cta-inner"><div><h2>Ready for a Fresher Day?</h2><p>Book your laundry or cleaning service today.</p></div><Link to="/book" className="mgt-btn mgt-btn-light mgt-btn-lg">Book Now</Link></div></section>
-  </>;
+    <section className="mgt-how-cta"><div className="mgt-container">
+      <div><h2>Ready for a fresher day?</h2><p>Let MGT make your next laundry or cleaning task easier.<br />Choose a service and send us your request. We’ll guide you through the next steps.</p></div>
+      <div className="mgt-how-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link><Link to="/contact" className="mgt-btn mgt-btn-light">Contact MGT</Link></div>
+    </div></section>
+  </div>;
 }
 
 export function AboutPage() {
@@ -52,24 +67,31 @@ export function AboutPage() {
 }
 
 type Branch = { id: string; name: string; address: Record<string, string> | null };
-export function ContactPage({ services }: { services: PublicService[] }) {
-  const [branches, setBranches] = useState<Branch[]>([]);
-  useEffect(() => { apiRequest<{ branches: Branch[] }>('/api/public/branches').then(d => setBranches(d.branches)).catch(() => setBranches([])); }, []);
-  const quoteService = services.find(s => s.quote_request_enabled);
-  const addressText = (a: Branch['address']) => a ? Object.values(a).filter(v => typeof v === 'string' && v.trim()).join(', ') : '';
-  return <>
-    <section className="mgt-page-hero"><div className="mgt-container mgt-narrow-left"><p className="mgt-kicker">Contact</p><h1>How can we help?</h1>
-      <p className="mgt-lead">The quickest way to reach MGT is through a booking, a quote request or your customer account, so your message goes straight to the right team with the details attached.</p></div></section>
-    <section className="mgt-section"><div className="mgt-container mgt-contact-cards">
-      <article className="mgt-contact-card"><span className="mgt-icon-badge"><Icon.calendar /></span><h2>Book a service</h2><p>Choose a service, check availability for your area and send your request in a few steps.</p><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link></article>
-      <article className="mgt-contact-card"><span className="mgt-icon-badge"><Icon.list /></span><h2>Request a quote</h2><p>For larger, commercial or specialist work, describe what you need and MGT will prepare a quote for your approval.</p>
-        <Link to={quoteService ? `/book/${quoteService.slug}?intent=quote` : '/book?intent=quote'} className="mgt-btn mgt-btn-ghost">Request a Quote</Link></article>
-      <article className="mgt-contact-card"><span className="mgt-icon-badge"><Icon.chat /></span><h2>Questions and support</h2><p>Signed-in customers can send a support message about any booking, quote or invoice from the Support tab of their account.</p><Link to="/account" className="mgt-btn mgt-btn-ghost">Go to my account</Link></article>
-      <article className="mgt-contact-card"><span className="mgt-icon-badge"><Icon.chat /></span><h2>Call or email us</h2><p><a href={contact.phoneHref}>{contact.phone}</a><br /><a href={contact.emailHref}>{contact.email}</a></p></article>
+export function ContactPage() {
+  return <div className="mgt-how">
+    <section className="mgt-how-hero"><div className="mgt-container">
+      <p className="mgt-kicker">Contact MGT</p>
+      <h1>We’re here to make things easier.</h1>
+      <p>Whether you need laundry collected, a home or business cleaned, a quotation for a larger job, or help with an existing request, MGT is ready to help you take the next step.</p>
     </div></section>
-    {branches.length > 0 && <section className="mgt-section mgt-section-tint"><div className="mgt-container"><header className="mgt-sec-head"><h2>Our branches</h2></header>
-      <ul className="mgt-branch-list">{branches.map(b => <li key={b.id}><Icon.pin /><div><b>{b.name}</b>{addressText(b.address) && <span>{addressText(b.address)}</span>}</div></li>)}</ul></div></section>}
-  </>;
+    <section className="mgt-container mgt-how-block mgt-reach">
+      <article><h2>Book a service</h2><p>Ready to get started? Explore our available laundry and cleaning services, check coverage for your area and submit a service request.</p>
+        <Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link></article>
+      <article><h2>Request a quotation</h2><p>Have a larger, commercial or specialist requirement? Tell us what needs to be done and submit a quotation request. Our team will review the details and share a quote for your approval.</p>
+        <Link to="/book?intent=quote" className="mgt-btn mgt-btn-primary">Request a Quote</Link></article>
+      <article><h2>Existing customer support</h2><p>Already have an account with MGT? Sign in to access support for your bookings, quotations, invoices and service updates. This helps us understand your request and assist you more efficiently.</p>
+        <Link to="/account" className="mgt-btn mgt-btn-primary">Go to My Account</Link></article>
+    </section>
+    <section className="mgt-how-account"><div className="mgt-container mgt-how-block mgt-direct">
+      <div><h2>Speak to the MGT team</h2><p>For general enquiries, you can reach us directly by phone or email.</p>
+        <p>Phone: <a href={contact.phoneHref}>{contact.phone}</a><br />Email: <a href={contact.emailHref}>{contact.email}</a></p></div>
+      <div><h2>Where we operate</h2><p>MGT serves homes and businesses in supported service areas. Enter your address during booking to check whether your selected service is available at your location.</p></div>
+    </div></section>
+    <section className="mgt-how-cta"><div className="mgt-container">
+      <div><h2>Need a fresher day?</h2><p>Let MGT take laundry and cleaning off your to-do list.</p></div>
+      <div className="mgt-how-ctas"><Link to="/book" className="mgt-btn mgt-btn-primary">Book a Service</Link><Link to="/services" className="mgt-btn mgt-btn-light">Explore Services</Link></div>
+    </div></section>
+  </div>;
 }
 
 export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {

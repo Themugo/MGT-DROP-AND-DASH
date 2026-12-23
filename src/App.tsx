@@ -336,7 +336,7 @@ export default function App() {
       case 'pricing': return <PricingPage services={publicServices} loaded={publicLoaded} />;
       case 'how': return <HowItWorksPage />;
       case 'about': return <AboutPage />;
-      case 'contact': return <ContactPage services={publicServices} />;
+      case 'contact': return <ContactPage />;
       case 'privacy': case 'terms': return <LegalPage kind={route.page} />;
       case 'signin': return <section className="mgt-section"><div className="mgt-container mgt-auth-layout">
         <div><p className="mgt-kicker">Your MGT account</p><h1>Everything in one place</h1><p className="mgt-lead">Book services, approve quotes, follow progress and view invoices and payments.</p></div>
