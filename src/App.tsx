@@ -392,6 +392,7 @@ export default function App() {
       {page !== 'public'&&<div className="mgt-page-head"><div><p className="mgt-eyebrow">MGT OPERATIONS PLATFORM</p><h1>{title}</h1><p>One connected platform for laundry, residential cleaning and commercial services.</p></div><span className="mgt-live-pill"><i/> API-connected workspace</span></div>}
       {page==='admin'&&user?.account_type==='staff'&&user.roles?.some(r=>['SUPER_ADMIN','BUSINESS_ADMIN'].includes(r))&&<div className="mgt-stack">
         <AdminOperationsPortal user={user} adminMode />
+        <nav className="mgt-admin-jump" aria-label="Administration sections">{['Service rollout & readiness','Capacity management','Quote assessment queue','Pricing configuration'].map(title=><button type="button" key={title} onClick={()=>Array.from(document.querySelectorAll('h2')).find(h=>h.textContent===title)?.scrollIntoView({behavior:'smooth',block:'start'})}>{title}</button>)}</nav>
         <section className="mgt-metrics">
           <article><small>Service definitions</small><b>{services.length}</b><span>Existing canonical catalogue</span></article>
           <article><small>Readiness checks passed</small><b>{passedChecks}/{totalChecks}</b><span>Evidence must be recorded</span></article>

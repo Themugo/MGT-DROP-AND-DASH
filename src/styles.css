@@ -305,3 +305,28 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .mgt-complaint-form .mgt-complaint-check input{width:18px;height:18px}
 .mgt-complaint-form button{justify-self:start}
 @media (max-width:700px){.mgt-complaint-form{grid-template-columns:minmax(0,1fr)}}
+
+/* Admin dashboard polish: readable type, larger targets, clear empty tables */
+.mgt-ops-nav{position:sticky;top:0;z-index:5}
+.mgt-ops-nav button{font-size:13px;min-height:40px}
+.mgt-ops-nav button.active{box-shadow:inset 0 -3px 0 #1e625a}
+.mgt-ops-metrics small{font-size:12px}
+.mgt-ops-portal .mgt-op-table{font-size:13px}
+.mgt-ops-portal .mgt-op-table :is(th,td,small,select,input,button){font-size:12.5px}
+.mgt-ops-portal .mgt-op-table :is(select,input,button){min-height:34px}
+.mgt-ops-portal .mgt-op-table tbody tr:hover{background:#f6faf9}
+.mgt-op-table tbody:empty::after{content:'No records yet.';display:block;padding:18px 12px;color:#60727e;white-space:nowrap}
+.mgt-ops-report-grid article:not(:has(p))::after{content:'No data for this period.';color:#60727e;font-size:13px}
+.mgt-ops-portal :is(button,select,input):focus-visible,.mgt-admin-jump button:focus-visible{outline:3px solid #1e625a;outline-offset:2px}
+.mgt-admin-jump{display:flex;flex-wrap:wrap;gap:8px}
+.mgt-admin-jump button{border:1px solid #d5e0e3;background:#fff;border-radius:999px;padding:9px 14px;font-size:13px;cursor:pointer;color:#17394b}
+.mgt-stack h2{scroll-margin-top:70px}
+@media(max-width:900px){.mgt-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mgt-ops-portal .mgt-ops-banner h2{color:#fff}
+/* Signed-in staff get extra section buttons: keep the header on one row without clipping */
+@media(min-width:1001px) and (max-width:1600px){.mgt-nav-actions:has(.mgt-nav-signout) .mgt-btn{display:none}}
+.mgt-setup{max-width:420px;margin:40px auto;padding:0 20px;font-family:system-ui,sans-serif}
+.mgt-setup form{display:grid;gap:14px}.mgt-setup label{display:grid;gap:5px;font-weight:600}
+.mgt-setup input{padding:11px;border:1px solid #c9d5da;border-radius:8px;font:inherit}
+.mgt-setup button{padding:12px;border:0;border-radius:8px;background:#0d2b45;color:#fff;font:inherit;cursor:pointer}
+.mgt-setup [role=alert]{color:#a12222}

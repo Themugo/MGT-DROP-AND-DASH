@@ -19,6 +19,8 @@
     "verify:phase2": "node scripts/verify-phase2-domain.mjs",
     "dev:api": "node --watch server/index.mjs",
     "start:api": "node server/index.mjs",
+    "setup:env": "node scripts/setup-local-env.mjs",
+    "start:local": "node --env-file=.env server/index.mjs",
     "bootstrap:admin": "node --env-file-if-exists=.env scripts/bootstrap-admin.mjs",
     "verify:phase2c": "node scripts/verify-phase2-domain.mjs",
     "verify:phase3": "node scripts/verify-phase3-database.mjs",

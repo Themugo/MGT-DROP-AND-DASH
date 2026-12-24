@@ -11,6 +11,7 @@ import { Pool } from 'pg';
 
 const scrypt = promisify(scryptCallback);
 import { clientIp, healthBody, isSharedAddress, mockPaymentsAllowed, originHost, safeDecode, trimOldest } from './lib/http-security.mjs';
+import { createSuperAdmin, setupTokenConfigured, setupTokenMatches, superAdminExists } from './lib/setup-admin.mjs';
 const TRUST_PROXY = process.env.MGT_TRUST_PROXY === 'true';
 const HOST = process.env.MGT_API_HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 4179);
@@ -460,6 +461,22 @@ async function routes(req, res, url, path, method, body, actor) {
     return json(res, 200, healthBody(process.env, r.rows[0]));
   }
 
+  if (path === '/api/setup/admin' && method === 'GET') {
+    const available = setupTokenConfigured(process.env) && await transaction(async client => !(await superAdminExists(client)));
+    return json(res, 200, { available });
+  }
+  if (path === '/api/setup/admin' && method === 'POST') {
+    const key = `setup:${clientIp(req, TRUST_PROXY)}`;
+    if (rateLimited(registrationAttempts, key, 10, 60 * 60 * 1000)) throw new HttpError(429,'Too many setup attempts. Try again later.','rate_limited');
+    noteAttempt(registrationAttempts, key);
+    if (!setupTokenMatches(process.env, body.token)) throw new HttpError(403,'The setup code is not valid.','forbidden');
+    const email = emailValue(body.email); const password = passwordValue(body.password); const name = requiredString(body.name, 'Name', 160);
+    if (password.length < 12) throw new HttpError(400,'The administrator password must be at least 12 characters.','validation_error');
+    const passwordHash = await hashPassword(password);
+    const created = await transaction(client => createSuperAdmin(client, { name, email, passwordHash, reason: 'One-time web setup' }));
+    if (!created) throw new HttpError(409,'An administrator already exists.','conflict');
+    return json(res, 201, { created: true });
+  }
   if (method === 'POST' && path === '/api/auth/register') {
     const registrationKey = clientIp(req, TRUST_PROXY);
     if (rateLimited(registrationAttempts, registrationKey, 20, 60 * 60 * 1000)) throw new HttpError(429,'Too many registration attempts. Try again later.','rate_limited');
